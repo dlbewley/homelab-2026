@@ -56,6 +56,18 @@
 # fail open or closed when Limitador is unreachable. Nothing measured calls
 # for them yet. ISTIO_GATEWAY_CONTROLLER_NAMES is only for the OpenShift
 # Service Mesh variant; on 4.19+ the Ingress Operator is the gateway controller.
+#
+# resources: the CSV gives the operator's `manager` container a 300Mi memory
+# limit, and on the hub that is no longer enough. Seen 2026-11-30, after the
+# OpenShift 5.0 upgrade (746 CRDs on the cluster): the container was OOMKilled
+# about 45 seconds after each start, just after it took its lease and started
+# its informers; 16 restarts in 73 minutes, and rhcl-operator.v1.4.3 cycled
+# between NeedsReinstall and Installing. How much it actually needs was not
+# measured, because it never lived long enough; 1Gi is a guess with headroom.
+# OLM replaces the container's whole resources block with this one, so the CPU
+# values repeat what the CSV already sets. It applies to every container of
+# every Deployment in the CSV; in 1.4.3 that is only this one. Not checked
+# against the Deployments of rhcl-operator.v1.5.0.
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
 metadata:
@@ -73,3 +85,10 @@ spec:
     env:
       - name: AUTH_SERVICE_TIMEOUT
         value: "2s"
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        cpu: 200m
+        memory: 1Gi
