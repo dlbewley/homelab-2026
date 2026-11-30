@@ -1,0 +1,97 @@
+---
+# OpenShift Lightspeed's one configuration object. Cluster-scoped, and the name
+# is fixed: the operator reconciles only an OLSConfig called `cluster`.
+#
+# PROVIDERS ARE A LIST, AND THE DEFAULT IS A POINTER INTO IT. Every provider
+# below is configured at once; `ols.defaultProvider` and `ols.defaultModel`
+# choose the one the console assistant uses. So:
+#
+#   switch provider   change defaultProvider and defaultModel, nothing else
+#   add a provider    one ExternalSecret beside this file, one entry below
+#   remove one        delete its entry and its ExternalSecret
+#
+# The CRD rejects a default that does not name a configured provider and one of
+# that provider's models, so a typo fails at sync rather than at the first
+# question.
+#
+# PROVIDER NAMES ARE LOWERCASE WORDS ON PURPOSE. The operator hands each
+# credential to the service as an environment variable named after the
+# provider (<NAME>_API_KEY), so a name with dots or dashes is asking for
+# trouble.
+#
+# Checked against the live CRD on the hub (lightspeed-operator v2.0.1) on
+# 2026-11-30, with a server-side dry run. Repeat it after an operator upgrade:
+#   oc apply --dry-run=server -k manifests/config/lightspeed/overlays/hub
+apiVersion: ols.openshift.io/v1alpha1
+kind: OLSConfig
+metadata:
+  name: cluster
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  llm:
+    providers:
+      # A FRONTIER PROVIDER IN THE CLOUD. `type: anthropic` is Anthropic's own
+      # API, not its OpenAI-compatible endpoint, and needs no url. Other cloud
+      # types the CRD accepts: openai, azure_openai, bedrock, google_vertex,
+      # google_vertex_anthropic, watsonx.
+      - name: anthropic
+        type: anthropic
+        credentialsSecretRef:
+          # From 1Password; see externalsecret-anthropic.yaml.
+          name: llm-anthropic
+        models:
+          # $0.10 per million input tokens, $0.50 output when this was written.
+          # No `parameters.temperature`: this model rejects one, and Lightspeed
+          # sends none unless it is set here.
+          - name: claude-haiku-5-5
+
+      # A LOCAL PROVIDER. LM Studio speaks the OpenAI API, so `type: openai`
+      # with a url. Anything OpenAI-compatible fits here the same way: Ollama,
+      # llama.cpp, vLLM, or this cluster's own Models-as-a-Service gateway.
+      #
+      # PLAIN HTTP: LM Studio offers nothing else, so its token crosses the LAN
+      # in clear text. The CRD allows http; RHOAI's gateway does not, which is
+      # why this model is unreachable through MaaS but reachable from here.
+      #
+      # IT IS A LAPTOP. When it sleeps, questions sent to this provider fail.
+      # That only matters while it is the default.
+      - name: lmstudio
+        type: openai
+        url: http://blackout.home.bewley.net:1234/v1
+        credentialsSecretRef:
+          # From 1Password; see externalsecret-lmstudio.yaml.
+          name: llm-lmstudio
+        models:
+          # LM Studio's exact model key; `lms ls` or GET /v1/models shows it.
+          #
+          # contextWindowSize is NOT set, so Lightspeed assumes 128k tokens.
+          # If LM Studio loads the model with less, long conversations and
+          # large tool results will overflow it; set the real figure here.
+          - name: qwen2.5-7b-instruct-1m
+
+  ols:
+    # THE SWITCH. Both must change together.
+    defaultProvider: anthropic
+    defaultModel: claude-haiku-5-5
+
+    # NOTHING LEAVES THE CLUSTER BUT THE QUESTIONS THEMSELVES. By default
+    # Lightspeed also collects conversation transcripts and feedback for Red
+    # Hat. Both off here; delete this block to opt back in.
+    userDataCollection:
+      transcriptsDisabled: true
+      feedbackDisabled: true
+
+    # THE SPENDING CAP on the Anthropic key, which is otherwise uncapped here
+    # (the MaaS budget does not apply to a direct call). One budget for the
+    # whole cluster, every user and every provider together: 1,000,000 tokens
+    # to start and 1,000,000 more each day. With every token billed as Haiku
+    # 5.5 output that is at most about 50 cents a day. Raise it deliberately
+    # if the default model becomes a dearer one.
+    quotaHandlersConfig:
+      limitersConfig:
+        - name: cluster-daily
+          type: cluster_limiter
+          initialQuota: 1000000
+          quotaIncrease: 1000000
+          period: 1 day

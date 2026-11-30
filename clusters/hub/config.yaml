@@ -169,6 +169,13 @@ spec:
           - name: rhokp
             namespace: rhokp
             path: manifests/config/rhokp/overlays/hub
+          # OLSConfig plus one credential per LLM provider: Anthropic in the
+          # cloud and LM Studio on the LAN, with the default chosen by two
+          # fields. Its CRD arrives with the lightspeed CSV, so this converges
+          # by retry. See manifests/config/lightspeed/README.md.
+          - name: lightspeed
+            namespace: openshift-lightspeed
+            path: manifests/config/lightspeed/overlays/hub
   template:
     metadata:
       name: 'hub-cfg-{{ .name }}'
