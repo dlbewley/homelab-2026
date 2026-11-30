@@ -15,11 +15,12 @@
 # does, so the pull does not count against them.
 #
 # THE DIGEST BELOW IS ONLY THE STARTING VALUE. ImageStream/rhokp follows the
-# upstream `latest` tag, and the image.openshift.io/triggers annotation has the
-# cluster rewrite this Deployment's image to each new digest as Red Hat
-# publishes it. ArgoCD is told to leave that one field alone (ignoreDifferences
-# and RespectIgnoreDifferences for this component in clusters/hub/config.yaml),
-# so git's digest is used when the Deployment is first created and never again.
+# upstream `latest` tag (re-checked daily by CronJob/image-import), and the
+# image.openshift.io/triggers annotation has the cluster rewrite this
+# Deployment's image to each new digest as Red Hat publishes it. ArgoCD is told
+# to leave that one field alone (ignoreDifferences and RespectIgnoreDifferences
+# for this component in clusters/hub/config.yaml), so git's digest is used when
+# the Deployment is first created and never again.
 # What is actually running:
 #   oc get deploy rhokp -n rhokp -o jsonpath='{..containers[0].image}'
 #

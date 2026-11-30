@@ -235,12 +235,13 @@ spec:
             - .spec.data[].remoteRef.nullBytePolicy
             - .spec.target.deletionPolicy
         # RHOKP's image is set by the cluster, not by git. ImageStream/rhokp
-        # follows the upstream `latest` tag and an image trigger rewrites the
-        # Deployment's image to each new digest; without this entry selfHeal
-        # would put git's digest back and the two would fight. The digest in
-        # git is only used when the Deployment is first created. Scoped to the
-        # one Deployment and the one container's image, so any other drift in
-        # it is still reported. See manifests/config/rhokp/base/imagestream.yaml.
+        # follows the upstream `latest` tag (checked daily) and an image
+        # trigger rewrites the Deployment's image to each new digest; without
+        # this entry selfHeal would put git's digest back and the two would
+        # fight. The digest in git is only used when the Deployment is first
+        # created. Scoped to the one Deployment and the one container's image,
+        # so any other drift in it is still reported. See
+        # manifests/config/rhokp/base/imagestream.yaml.
         - group: apps
           kind: Deployment
           name: rhokp

@@ -11,6 +11,7 @@ product documentation, solutions and articles, served at
 | `Namespace/rhokp` | — | Holds nothing else |
 | `ExternalSecret/access-key` | `rhokp` | The RHOKP access key, from 1Password |
 | `ImageStream/rhokp` | `rhokp` | Follows the upstream `latest` tag and moves the Deployment to each new build |
+| `CronJob/image-import` (+ ServiceAccount, Role, RoleBinding) | `rhokp` | Re-checks that tag once a day, 10:00 UTC |
 | `Deployment/rhokp` | `rhokp` | The portal, `registry.redhat.io/offline-knowledge-portal/rhokp-rhel9`, by digest |
 | `Service/rhokp` | `rhokp` | Port 8080 |
 | `Route/rhokp` (hub overlay) | `rhokp` | `docs.apps.<cluster domain>`, edge TLS with the router's wildcard |
@@ -34,9 +35,10 @@ ExternalSecret reports `SecretSyncedError` and the pod waits in
 The documentation ships inside the image, so new content means a new image.
 Red Hat publishes one about weekly, and the cluster follows it on its own:
 
-1. `ImageStream/rhokp` re-checks the upstream `latest` tag on the cluster's
-   scheduled import interval (15 minutes by default). Only the manifest is
-   read.
+1. `CronJob/image-import` runs `oc import-image rhokp:latest` once a day at
+   10:00 UTC, which has `ImageStream/rhokp` re-check the upstream `latest`
+   tag. Only the manifest is read. (The ImageStream's own scheduled import is
+   off: its interval is cluster-wide, 15 minutes, and not settable per stream.)
 2. When the digest changes, the `image.openshift.io/triggers` annotation on the
    Deployment has the cluster write the new digest into it.
 3. The Deployment rolls. The old pod keeps serving until the new one is Ready,
@@ -55,12 +57,14 @@ oc get deploy rhokp -n rhokp -o jsonpath='{..containers[0].image}{"\n"}'
 oc get imagestreamtag rhokp:latest -n rhokp \
   -o jsonpath='{.image.dockerImageReference} {.image.metadata.creationTimestamp}{"\n"}'
 
-# Check upstream now instead of waiting for the next scheduled import
+# Check upstream now instead of waiting for the next daily run
 oc import-image rhokp:latest -n rhokp
 ```
 
-To stop following upstream, set `scheduled: false` in `base/imagestream.yaml`;
-the Deployment then stays on whatever digest it has.
+To stop following upstream, set `suspend: true` on the CronJob in
+`base/cronjob-import.yaml`; the Deployment then stays on whatever digest it
+has. The CronJob pulls `oc` from the cluster's own `openshift/cli` ImageStream,
+so it needs the internal image registry to be enabled.
 
 To pin a particular build (a bad upstream release, say), remove the
 `image.openshift.io/triggers` annotation from `base/deployment.yaml`, merge,
@@ -72,6 +76,6 @@ so `oc rollout undo` does not stick.
 ## Verify
 
 ```bash
-oc get externalsecret,imagestream,pod,route -n rhokp
+oc get externalsecret,imagestream,cronjob,pod,route -n rhokp
 curl -sI https://docs.apps.hub.lab.bewley.net | head -1
 ```
