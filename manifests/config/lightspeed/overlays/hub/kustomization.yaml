@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# No base: which LLM providers a cluster can reach, and with whose keys, is
+# inherently cluster-specific. Same reasoning as manifests/config/maas-models.
+resources:
+  # One credential per provider. Adding a provider is one of these plus one
+  # entry under spec.llm.providers in olsconfig.yaml.
+  - externalsecret-anthropic.yaml
+  - externalsecret-lmstudio.yaml
+  - olsconfig.yaml
