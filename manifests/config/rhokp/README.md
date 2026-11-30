@@ -10,7 +10,8 @@ product documentation, solutions and articles, served at
 |---|---|---|
 | `Namespace/rhokp` | — | Holds nothing else |
 | `ExternalSecret/access-key` | `rhokp` | The RHOKP access key, from 1Password |
-| `Deployment/rhokp` | `rhokp` | The portal, `registry.redhat.io/offline-knowledge-portal/rhokp-rhel9`, pinned by digest |
+| `ImageStream/rhokp` | `rhokp` | Follows the upstream `latest` tag and moves the Deployment to each new build |
+| `Deployment/rhokp` | `rhokp` | The portal, `registry.redhat.io/offline-knowledge-portal/rhokp-rhel9`, by digest |
 | `Service/rhokp` | `rhokp` | Port 8080 |
 | `Route/rhokp` (hub overlay) | `rhokp` | `docs.apps.<cluster domain>`, edge TLS with the router's wildcard |
 
@@ -31,14 +32,46 @@ ExternalSecret reports `SecretSyncedError` and the pod waits in
 ## Updating the content
 
 The documentation ships inside the image, so new content means a new image.
-Look up the current manifest-list digest in the Red Hat Ecosystem Catalog and
-replace the digest in `base/deployment.yaml`. The image is about 10 GB and
-took almost 14 minutes to pull to a hub node, so expect that much downtime
-whenever the digest changes or the pod moves to a node without it.
+Red Hat publishes one about weekly, and the cluster follows it on its own:
+
+1. `ImageStream/rhokp` re-checks the upstream `latest` tag on the cluster's
+   scheduled import interval (15 minutes by default). Only the manifest is
+   read.
+2. When the digest changes, the `image.openshift.io/triggers` annotation on the
+   Deployment has the cluster write the new digest into it.
+3. The Deployment rolls. The old pod keeps serving until the new one is Ready,
+   so there is no downtime, but the new pod first pulls about 10 GB (almost 14
+   minutes, measured). The outage that long only happens when the pod moves to
+   a node that does not have the current image.
+
+So the digest in `base/deployment.yaml` is only the value the Deployment is
+created with. ArgoCD ignores that one field and leaves it alone on sync
+(`ignoreDifferences` and `RespectIgnoreDifferences` for this component in
+`clusters/hub/config.yaml`); there is no need to bump it.
+
+```bash
+# What is running, and what the ImageStream last imported and when
+oc get deploy rhokp -n rhokp -o jsonpath='{..containers[0].image}{"\n"}'
+oc get imagestreamtag rhokp:latest -n rhokp \
+  -o jsonpath='{.image.dockerImageReference} {.image.metadata.creationTimestamp}{"\n"}'
+
+# Check upstream now instead of waiting for the next scheduled import
+oc import-image rhokp:latest -n rhokp
+```
+
+To stop following upstream, set `scheduled: false` in `base/imagestream.yaml`;
+the Deployment then stays on whatever digest it has.
+
+To pin a particular build (a bad upstream release, say), remove the
+`image.openshift.io/triggers` annotation from `base/deployment.yaml`, merge,
+then set the digest by hand with `oc set image deployment/rhokp -n rhokp
+rhokp=registry.redhat.io/offline-knowledge-portal/rhokp-rhel9@sha256:...`.
+While the annotation is present the cluster puts the image back to `latest`,
+so `oc rollout undo` does not stick.
 
 ## Verify
 
 ```bash
-oc get externalsecret,pod,route -n rhokp
+oc get externalsecret,imagestream,pod,route -n rhokp
 curl -sI https://docs.apps.hub.lab.bewley.net | head -1
 ```

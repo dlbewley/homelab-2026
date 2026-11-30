@@ -1,0 +1,47 @@
+---
+# Tracks the newest published RHOKP image so the portal does not serve stale
+# documentation. Red Hat pushes a new build about weekly (30 builds between
+# 2026-02-26 and 2026-11-23, per the Ecosystem Catalog).
+#
+# How it keeps the Deployment current, with no CronJob:
+#   1. `scheduled: true` has the cluster re-check the `latest` tag upstream on
+#      its periodic import interval (15 minutes by default). The check reads
+#      the manifest only; nothing is downloaded.
+#   2. When the digest behind `latest` changes, the ImageStreamTag moves.
+#   3. The image.openshift.io/triggers annotation on Deployment/rhokp has the
+#      image trigger controller write the new digest into the Deployment, which
+#      rolls out.
+#
+# referencePolicy Source: the Deployment gets the registry.redhat.io digest
+# reference, so nodes keep pulling from Red Hat with the global pull secret and
+# the internal registry stores nothing (the image is 10 GB).
+#
+# importMode PreserveOriginal: import the multi-arch manifest list rather than
+# one architecture's manifest, so each node still pulls its own architecture.
+#
+# No pull secret in this namespace: the import is expected to authenticate with
+# the cluster's global pull secret, like the Deployment's pulls do. If it does
+# not, `oc get imagestream rhokp -n rhokp -o yaml` shows an ImportSuccess=False
+# condition on the tag.
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: rhokp
+  namespace: rhokp
+  labels:
+    app: rhokp
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  lookupPolicy:
+    local: false
+  tags:
+    - name: latest
+      from:
+        kind: DockerImage
+        name: registry.redhat.io/offline-knowledge-portal/rhokp-rhel9:latest
+      importPolicy:
+        scheduled: true
+        importMode: PreserveOriginal
+      referencePolicy:
+        type: Source

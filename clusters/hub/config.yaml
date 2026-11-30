@@ -234,3 +234,46 @@ spec:
             - .spec.data[].remoteRef.metadataPolicy
             - .spec.data[].remoteRef.nullBytePolicy
             - .spec.target.deletionPolicy
+        # RHOKP's image is set by the cluster, not by git. ImageStream/rhokp
+        # follows the upstream `latest` tag and an image trigger rewrites the
+        # Deployment's image to each new digest; without this entry selfHeal
+        # would put git's digest back and the two would fight. The digest in
+        # git is only used when the Deployment is first created. Scoped to the
+        # one Deployment and the one container's image, so any other drift in
+        # it is still reported. See manifests/config/rhokp/base/imagestream.yaml.
+        - group: apps
+          kind: Deployment
+          name: rhokp
+          namespace: rhokp
+          jqPathExpressions:
+            - .spec.template.spec.containers[] | select(.name == "rhokp") | .image
+        # The API server stamps a generation on every ImageStream tag, which
+        # git cannot declare. NOT YET VERIFIED on the hub that this is needed
+        # or sufficient: added with the ImageStream on 2026-11-30 by analogy
+        # with the ExternalSecret defaults above. If hub-cfg-rhokp still sits
+        # OutOfSync on the ImageStream, diff desired against live as described
+        # in docs/troubleshooting.md and adjust.
+        - group: image.openshift.io
+          kind: ImageStream
+          jqPathExpressions:
+            - .spec.tags[].generation
+  # Per-component sync options. ignoreDifferences alone only affects what is
+  # REPORTED: any sync of hub-cfg-rhokp would still apply git's image digest
+  # over the one the image trigger set, rolling the portal back to an old
+  # build. RespectIgnoreDifferences makes the sync leave ignored fields alone
+  # too. It is switched on for rhokp only, so the other components keep the
+  # sync behaviour they were verified with.
+  #
+  # A patch replaces lists rather than merging them, so the two layer-wide
+  # options from the template above are restated here and MUST be kept in step
+  # with it. Maps (automated, retry) are merged and stay as the template has
+  # them.
+  templatePatch: |
+    spec:
+      syncPolicy:
+        syncOptions:
+          - CreateNamespace=false
+          - ServerSideApply=true
+        {{- if eq .name "rhokp" }}
+          - RespectIgnoreDifferences=true
+        {{- end }}

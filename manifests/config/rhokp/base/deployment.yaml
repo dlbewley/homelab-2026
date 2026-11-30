@@ -8,11 +8,27 @@
 # registry.redhat.io — the hub is connected, and the cluster's global pull
 # secret already authenticates to it, so no mirror and no imagePullSecrets.
 #
-# The image is pinned by the digest of its multi-arch manifest list, so each
-# node pulls its own architecture. It is big: measured on the hub 2026-11-15,
-# 10.0 GB pulled to cnv-3 in 13m47s. A pod landing on a node without the image
-# is down that long; probes only start once the container does, so the pull
-# does not count against them.
+# The image is referenced by the digest of its multi-arch manifest list, so
+# each node pulls its own architecture. It is big: measured on the hub
+# 2026-11-15, 10.0 GB pulled to cnv-3 in 13m47s. A pod landing on a node
+# without the image is down that long; probes only start once the container
+# does, so the pull does not count against them.
+#
+# THE DIGEST BELOW IS ONLY THE STARTING VALUE. ImageStream/rhokp follows the
+# upstream `latest` tag, and the image.openshift.io/triggers annotation has the
+# cluster rewrite this Deployment's image to each new digest as Red Hat
+# publishes it. ArgoCD is told to leave that one field alone (ignoreDifferences
+# and RespectIgnoreDifferences for this component in clusters/hub/config.yaml),
+# so git's digest is used when the Deployment is first created and never again.
+# What is actually running:
+#   oc get deploy rhokp -n rhokp -o jsonpath='{..containers[0].image}'
+#
+# A new digest rolls out with the default RollingUpdate strategy: with one
+# replica the old pod keeps serving until the new one is Ready, so an update
+# costs no downtime, only a second pod (2Gi request) for the length of the
+# pull. progressDeadlineSeconds is raised from the default 600 because the pull
+# alone takes longer than that, and a rollout past its deadline is reported as
+# failed (ArgoCD: Degraded) even though it goes on to finish.
 #
 # Inside, httpd serves the portal on 8080 and fronts Solr (8983, localhost)
 # and an MCP search server (3001, localhost) at /mcp. At each start the
@@ -21,7 +37,7 @@
 #
 # Runs under the default restricted-v2 SCC with an arbitrary UID (verified);
 # nothing here asks for more. Stateless: no volume, the content ships inside
-# the image. Updating the content means bumping the digest.
+# the image, so new content means a new image; see imagestream.yaml.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,8 +47,11 @@ metadata:
     app: rhokp
   annotations:
     argocd.argoproj.io/sync-wave: "2"
+    image.openshift.io/triggers: >-
+      [{"from":{"kind":"ImageStreamTag","name":"rhokp:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"rhokp\")].image"}]
 spec:
   replicas: 1
+  progressDeadlineSeconds: 1800
   selector:
     matchLabels:
       app: rhokp
