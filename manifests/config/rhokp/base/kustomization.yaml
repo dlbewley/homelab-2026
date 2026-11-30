@@ -4,5 +4,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - externalsecret-access-key.yaml
+  - imagestream.yaml
+  - cronjob-import.yaml
   - deployment.yaml
   - service.yaml

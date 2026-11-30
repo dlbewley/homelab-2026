@@ -1,0 +1,110 @@
+---
+# Once a day, ask the cluster to re-check the upstream `latest` tag behind
+# ImageStream/rhokp. See imagestream.yaml for what happens when it has moved.
+#
+# Why a CronJob rather than `importPolicy.scheduled: true` on the tag: the
+# scheduled-import interval is one cluster-wide setting of the
+# openshift-controller-manager (15 minutes by default) with no per-ImageStream
+# override, and changing it is not a supported configuration. A CronJob is the
+# way to get a different cadence for one stream, and it also fixes WHEN a new
+# build rolls out instead of leaving that to whenever Red Hat pushes.
+#
+# `oc import-image` only creates an ImageStreamImport; the API server does the
+# registry lookup with the cluster's pull credentials. So this pod needs no
+# registry access of its own and just two verbs, granted below.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: image-import
+  namespace: rhokp
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: image-import
+  namespace: rhokp
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+rules:
+  - apiGroups: [image.openshift.io]
+    resources: [imagestreams]
+    resourceNames: [rhokp]
+    verbs: [get]
+  # create cannot be limited by resourceNames.
+  - apiGroups: [image.openshift.io]
+    resources: [imagestreamimports]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: image-import
+  namespace: rhokp
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: image-import
+subjects:
+  - kind: ServiceAccount
+    name: image-import
+    namespace: rhokp
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: image-import
+  namespace: rhokp
+  labels:
+    app: rhokp
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  # 10:00 UTC daily: the small hours across the US. A new build then starts
+  # its 10 GB pull while nobody is reading the docs.
+  schedule: "0 10 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels:
+            app: rhokp-image-import
+        spec:
+          serviceAccountName: image-import
+          restartPolicy: Never
+          containers:
+            - name: import
+              # The `oc` that ships with the cluster, from the openshift/cli
+              # ImageStream. Pulled through the internal registry, so this
+              # depends on the image registry being enabled on the cluster.
+              image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+              command:
+                - oc
+                - import-image
+                - rhokp:latest
+                - --namespace=rhokp
+              env:
+                # oc wants a writable HOME for its cache; the arbitrary UID
+                # has none.
+                - name: HOME
+                  value: /tmp
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
