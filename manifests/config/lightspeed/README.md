@@ -101,5 +101,19 @@ oc get pods -n openshift-lightspeed
 ```
 
 The assistant appears as a button in the bottom corner of the console once the
-console plugin has rolled out. Ask it something while each provider is the
-default; neither has been exercised from this cluster yet.
+console plugin has rolled out.
+
+`anthropic` has been exercised from this cluster: on 2026-12-01, as the
+default, it answered console questions with every call to `api.anthropic.com`
+returning 200, and the token quota counted down as expected. `lmstudio` has
+not been exercised yet; make it the default and ask something to test it.
+
+The service log shows which provider answered and what it cost in tokens:
+
+```bash
+oc logs -n openshift-lightspeed deploy/lightspeed-app-server | grep -E 'HTTP Request: POST|Consuming'
+```
+
+Until the first question is asked, the quota scheduler logs
+`relation "quota_limits" does not exist` every five minutes. The first
+question sets up the limiter.
