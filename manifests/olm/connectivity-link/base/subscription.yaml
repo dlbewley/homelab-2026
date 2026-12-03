@@ -19,21 +19,33 @@
 # After the hub's upgrade every Subscription in kuadrant-system reported
 #   ResolutionFailed: no operators found in channel stable of package rhcl-operator
 #
-# CHANGING THIS CHANNEL DOES NOT UPGRADE THE HUB. rhcl-operator.v1.5.0 has no
-# `replaces` and no olm.skipRange, so OLM has no path from the installed
-# rhcl-operator.v1.4.3 to it. The hub also still has the three 1.4 dependency
-# Subscriptions (authorino-operator, limitador-operator, dns-operator), which
-# name packages 1.5 no longer uses. Moving the hub to 1.5 is a manual
-# migration, not yet done or rehearsed: remove the four 1.4 CSVs and
-# Subscriptions, then let this Subscription install 1.5.0 fresh. The CRDs and
-# the Kuadrant CR are expected to survive that, but it was not tested. Only a
-# clean install of 1.5.0 was tried, on the Disco cluster (OpenShift 5.0.1) on
-# 2026-11-24: one CSV, Authorino and Limitador came up.
+# CHANGING THIS CHANNEL DOES NOT UPGRADE A 1.4 INSTALL. rhcl-operator.v1.5.0
+# has no `replaces` and no olm.skipRange, so OLM has no path to it from
+# rhcl-operator.v1.4.3. A 1.4 install also has three dependency Subscriptions
+# (authorino-operator, limitador-operator, dns-operator) naming packages that
+# 1.5 no longer uses and that the 5.0 catalog does not carry at 1.4 versions.
+#
+# The hub was moved from 1.4.3 to 1.5.0 by hand on 2026-12-01, after a
+# rehearsal on the Disco cluster (OpenShift 5.0.1) the day before. What worked,
+# in kuadrant-system:
+#   1. delete the three dependency Subscriptions
+#   2. delete the four 1.4 CSVs (rhcl-operator.v1.4.3, authorino-operator.v1.4.3,
+#      limitador-operator.v1.4.2, dns-operator.v1.4.2)
+#   3. delete this Subscription and let ArgoCD recreate it (12 seconds on the hub)
+# Step 3 is needed: on Disco a Subscription kept across steps 1 and 2 stayed
+# UpgradePending on the deleted 1.4.3 and tried to reinstall limitador-operator.
+#
+# Deleting the CSVs leaves the CRDs and every custom resource in place. On the
+# hub the Kuadrant, Authorino and Limitador resources, all 40 AuthConfigs and
+# every policy kept their UIDs. The Authorino and Limitador pods keep running
+# while no operator exists, then roll once to the 1.5 images. It is not
+# hitless: the MaaS gateway answered mostly 503 for the first four minutes and
+# occasional 500, 503 or 404 for about fifteen minutes more.
 #
 # MaaS needs Connectivity Link 1.3 or later, and RHOAI 3.5 asks for 1.4.x, so
 # 1.5 is outside what RHOAI 3.5 names. Connectivity Link 1.4 is supported on
-# OpenShift 4.19 to 4.22; the 1.5 documentation lists 4.20 to 4.22, and does
-# not list 5.0 although the 5.0 catalog ships it.
+# OpenShift 4.19 to 4.22. The 1.5 support matrix, read 2026-11-30, lists
+# OpenShift 4.20, 4.21, 4.22 and 5.0.
 #
 # The Subscription is named after the package. Upstream MaaS examples call it
 # `kuadrant-operator`; Red Hat's docs call it `rhcl-operator`, and that is the
@@ -49,7 +61,8 @@
 # cancelled by a caller that had stopped waiting. Upstream MaaS documents this
 # exact symptom and this fix. 2s is its recommended value. The operator binary
 # in rhcl-operator.v1.4.3 does read the variable, though no Red Hat document
-# mentions it. Whether rhcl-operator.v1.5.0 still reads it was not checked.
+# mentions it. rhcl-operator.v1.5.0 still reads it: checked on Disco
+# 2026-11-30, where the gateway's filter config showed the 2s timeout.
 #
 # STILL UNSET, deliberately: RATELIMIT_CHECK_SERVICE_FAILURE_MODE and
 # RATELIMIT_REPORT_SERVICE_FAILURE_MODE, which decide whether token limits
@@ -66,8 +79,15 @@
 # measured, because it never lived long enough; 1Gi is a guess with headroom.
 # OLM replaces the container's whole resources block with this one, so the CPU
 # values repeat what the CSV already sets. It applies to every container of
-# every Deployment in the CSV; in 1.4.3 that is only this one. Not checked
-# against the Deployments of rhcl-operator.v1.5.0.
+# every Deployment in the CSV, and in 1.5.0 as in 1.4.3 that is only
+# kuadrant-operator-controller-manager. On the hub under 1.5.0 it was using
+# 823Mi on 2026-12-03, so 1Gi leaves little room.
+#
+# NOT COVERED by this block: the operators 1.5 deploys itself (authorino,
+# limitador, dns, developer-portal, mcp-gateway). They are not CSV Deployments
+# and keep their own limits of 128Mi to 300Mi. Seen on the hub 2026-12-03:
+# mcp-gateway-controller OOMKilled at its 256Mi limit, 428 restarts in 46
+# hours. Where to raise that limit was not found yet.
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
 metadata:
