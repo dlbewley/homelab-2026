@@ -36,12 +36,7 @@ spec:
       # Create an OVS Interface for IP rechability on VLAN attachment
       - name: ovs-vlan-1920
         type: ovs-interface
-        description: OVS inferface on VLAN 1920
-        state: up
-        ipv4:
-          enabled: true
-          dhcp: true
-        ipv6: { enabled: false }
+        state: absent
 
       # Create an OVS Bridge
       - name: br-vmdata
@@ -58,12 +53,6 @@ spec:
           port:
            # Attach Secondary 'Trunk' NIC of each virtualization node
             - name: ens224
-
-            # Attach the OVS Int to bridge as well
-            - name: ovs-vlan-1920
-              vlan:
-                mode: access
-                tag: 1920
 
     ovn:
       # create a physical network name for this bridge

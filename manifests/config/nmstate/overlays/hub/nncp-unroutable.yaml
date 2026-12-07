@@ -15,7 +15,7 @@ spec:
     interfaces:
       - name: ens224.456
         type: vlan
-        state: up
+        state: absent
         vlan:
           base-iface: ens224
           id: 456
