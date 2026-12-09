@@ -65,10 +65,15 @@ spec:
         models:
           # LM Studio's exact model key; `lms ls` or GET /v1/models shows it.
           #
-          # contextWindowSize is NOT set, so Lightspeed assumes 128k tokens.
-          # If LM Studio loads the model with less, long conversations and
-          # large tool results will overflow it; set the real figure here.
-          - name: qwen2.5-7b-instruct-1m
+          # contextWindowSize MUST MATCH WHAT LM STUDIO LOADS THE MODEL WITH,
+          # which is a setting on the Mac, not a property of the model. Unset,
+          # Lightspeed assumes 128k and LM Studio answers 400,
+          # exceed_context_size_error. Lightspeed's tool definitions alone are
+          # about 13,600 tokens, so 8,192 (LM Studio's usual default) cannot
+          # work at all; 32,000 is close to the practical floor. Change both
+          # together.
+          - name: zai-org/glm-4.7-flash
+            contextWindowSize: 32000
 
   ols:
     # THE SWITCH. Both must change together.

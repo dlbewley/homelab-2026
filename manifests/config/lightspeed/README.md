@@ -16,7 +16,7 @@ the console assistant uses.
 | Provider | Type | Where | Model | Default |
 |---|---|---|---|---|
 | `anthropic` | `anthropic` | Anthropic's API, in the cloud | `claude-haiku-5-5` | **yes** |
-| `lmstudio` | `openai` | LM Studio on the Mac `blackout`, plain HTTP on 1234 | `qwen2.5-7b-instruct-1m` | no |
+| `lmstudio` | `openai` | LM Studio on the Mac `blackout`, plain HTTP on 1234 | `zai-org/glm-4.7-flash`, 32,000-token context | no |
 
 ### Switching
 
@@ -26,7 +26,7 @@ changed together:
 ```yaml
   ols:
     defaultProvider: lmstudio
-    defaultModel: qwen2.5-7b-instruct-1m
+    defaultModel: zai-org/glm-4.7-flash
 ```
 
 The CRD rejects a default that does not name a configured provider and one of
@@ -74,8 +74,11 @@ about 50 cents a day on Haiku 5.5.
 - **LM Studio is reached over plain HTTP**, so its token crosses the LAN in
   clear text. LM Studio offers nothing else. That is also why the same model
   is unreachable through MaaS: RHOAI's gateway insists on TLS.
-- **No `contextWindowSize` on the local model**, so Lightspeed assumes 128k
-  tokens. Set the real figure if LM Studio loads the model with less.
+- **`contextWindowSize: 32000` on the local model**, matching what LM Studio
+  loads it with. The two must change together. Lightspeed sends about 13,600
+  tokens of tool definitions with every question, so a model loaded at LM
+  Studio's usual 8,192 fails every request with `exceed_context_size_error`
+  (seen with `qwen2.5-7b-instruct-1m` on 2026-12-09).
 
 ## Verifying
 
