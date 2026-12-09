@@ -66,14 +66,20 @@ spec:
           # LM Studio's exact model key; `lms ls` or GET /v1/models shows it.
           #
           # contextWindowSize MUST MATCH WHAT LM STUDIO LOADS THE MODEL WITH,
-          # which is a setting on the Mac, not a property of the model. Unset,
-          # Lightspeed assumes 128k and LM Studio answers 400,
-          # exceed_context_size_error. Lightspeed's tool definitions alone are
-          # about 13,600 tokens, so 8,192 (LM Studio's usual default) cannot
-          # work at all; 32,000 is close to the practical floor. Change both
-          # together.
+          # which is a setting on the Mac, not a property of the model. Change
+          # both together. 202,752 is this model's maximum.
+          #
+          # Too large here, or unset (Lightspeed then assumes 128k), and LM
+          # Studio answers 400, exceed_context_size_error.
+          #
+          # Too small on both sides and Lightspeed refuses the question
+          # itself, 413 "Prompt is too long". It keeps half the window for tool
+          # results (toolBudgetRatio, default 0.5) and about 4,100 tokens for
+          # the reply, and its tool definitions, about 13,600 tokens, must fit
+          # in what is left. That needs roughly 38,000 before any conversation
+          # history: 8,192 and 32,000 were both tried and both failed.
           - name: zai-org/glm-4.7-flash
-            contextWindowSize: 32000
+            contextWindowSize: 202752
 
   ols:
     # THE SWITCH. Both must change together.
