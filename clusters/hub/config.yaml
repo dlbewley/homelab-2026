@@ -132,6 +132,16 @@ spec:
           - name: maas-gateway
             namespace: openshift-ingress
             path: manifests/config/maas-gateway/overlays/hub
+          # Connectivity Link's MCP gateway: a Gateway of its own in
+          # mcp-gateway plus the MCPGatewayExtension that turns it into one, at
+          # mcp.apps.<cluster domain>/mcp. MCP servers register themselves;
+          # OVN Recon's operator does so once this exists. Needs the
+          # openshift-default GatewayClass from maas-gateway and the CRD from
+          # the rhcl-operator CSV, so it converges by retry. NO AuthPolicy
+          # yet: see the component README before exposing it further.
+          - name: mcp-gateway
+            namespace: mcp-gateway
+            path: manifests/config/mcp-gateway/overlays/hub
           # NodeHealthCheck watching the virtualization nodes. Its CRD and
           # the SelfNodeRemediationTemplate it references both arrive with the
           # operators, so this converges by retry.

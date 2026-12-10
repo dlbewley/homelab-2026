@@ -1,0 +1,21 @@
+---
+# Shapes the Service the gateway controller generates for the Gateway, through
+# the Gateway's spec.infrastructure.parametersRef.
+#
+# type: ClusterIP — by default the controller creates a LoadBalancer Service,
+# which would take an address from MetalLB. This asks for a ClusterIP one
+# instead, fronted by an ordinary OpenShift Route, so the gateway sits on the
+# router's existing wildcard DNS and certificate. Same approach as
+# ../../maas-gateway, minus the serving certificate: the listeners here are
+# plain HTTP (see gateway.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-gateway-options
+  namespace: mcp-gateway
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+data:
+  service: |
+    spec:
+      type: ClusterIP

@@ -1,0 +1,33 @@
+---
+# Turns the Gateway into an MCP gateway. The mcp-gateway-controller (part of
+# Connectivity Link, running in kuadrant-system) answers this by deploying the
+# broker and router into this namespace, an EnvoyFilter on the Gateway, and —
+# because httpRouteManagement defaults to Enabled — HTTPRoute/mcp-gateway-route
+# sending /mcp on the `mcp` listener to the broker.
+#
+# Nothing else is created by hand. MCP servers register themselves with an
+# HTTPRoute on the `mcps` listener plus an MCPServerRegistration; OVN Recon's
+# operator does both once this extension exists.
+#
+# SkipDryRunOnMissingResource: the CRD arrives with the rhcl-operator CSV.
+apiVersion: mcp.kuadrant.io/v1
+kind: MCPGatewayExtension
+metadata:
+  name: mcp-gateway
+  namespace: mcp-gateway
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: mcp-gateway
+    # NOT optional in practice. The CRD says namespace defaults to the
+    # extension's own, but the controller in RHCL 1.5.1 looks the Gateway up
+    # with an empty namespace when this is left out and reports
+    #   invalid: gateway target /mcp-gateway not found
+    # (seen on hub 2026-12-09; a re-reconcile did not clear it).
+    namespace: mcp-gateway
+    # The public listener. Required.
+    sectionName: mcp
