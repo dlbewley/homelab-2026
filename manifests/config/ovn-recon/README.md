@@ -26,6 +26,21 @@ OperatorGroup in [`manifests/olm/ovn-recon`](../../olm/ovn-recon) is
 AllNamespaces: the operator has to act outside its own namespace. An
 OwnNamespace install would resolve cleanly and then quietly do nothing.
 
+## MCP endpoint
+
+`overlays/hub` sets `spec.mcp.enabled: true`, which has the collector serve a
+read-only Model Context Protocol endpoint at `/mcp`. The operator then
+registers it with the cluster's MCP gateway on its own — an HTTPRoute and an
+`MCPServerRegistration` named `ovn-recon-mcp` in this namespace, neither of
+which belongs in git. The gateway is [mcp-gateway](../mcp-gateway); its README
+covers how to call the tools.
+
+```bash
+oc get ovnrecon ovn-recon -o jsonpath='{.status.mcp}'
+```
+
+should show `registered: true`.
+
 ## Where the operator comes from
 
 Not from `redhat-operators`. It ships in a self-published catalog registered by
