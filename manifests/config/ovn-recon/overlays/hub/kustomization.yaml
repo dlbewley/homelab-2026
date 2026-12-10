@@ -4,3 +4,25 @@ kind: Kustomization
 
 resources:
   - ../../base
+
+# Turns on the collector's read-only MCP endpoint (/mcp). Off by default in the
+# CRD, and opted into per cluster because it is only useful where an MCP
+# gateway exists: with the gateway mode left at its default (auto) the operator
+# registers the endpoint with the cluster's MCPGatewayExtension by itself,
+# which on the hub is the one in ../../../mcp-gateway. Tools appear there with
+# the prefix ovnrecon_.
+#
+# Auth is left at its default too (gateway): the collector trusts whatever the
+# gateway lets through, and the hub's gateway has no AuthPolicy yet
+# (homelab-2026-p7k).
+#
+# Was first set on the hub by hand (oc patch, 2026-12-09); this puts it in git.
+patches:
+  - target:
+      kind: OvnRecon
+      name: ovn-recon
+    patch: |-
+      - op: add
+        path: /spec/mcp
+        value:
+          enabled: true
