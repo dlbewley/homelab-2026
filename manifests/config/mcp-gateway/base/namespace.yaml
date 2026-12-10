@@ -1,0 +1,13 @@
+---
+# Holds the MCP gateway: the Gateway, the Envoy proxy the gateway controller
+# deploys for it, and the broker and router the MCPGatewayExtension controller
+# deploys beside it.
+#
+# One MCPGatewayExtension is allowed per namespace, so this namespace IS the
+# gateway instance. A second, separate MCP gateway would need its own.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mcp-gateway
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"

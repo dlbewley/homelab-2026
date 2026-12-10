@@ -1,0 +1,67 @@
+---
+# The Gateway that Connectivity Link's MCP gateway extends. Deliberately NOT one
+# of RHOAI's Gateways in openshift-ingress: the extension installs an
+# EnvoyFilter on the Gateway it targets, and those two carry model traffic.
+#
+# TWO LISTENERS, both plain HTTP on 8080, told apart by hostname:
+#
+#   mcp    The public one. Clients reach <hostname>/mcp here, and the
+#          MCPGatewayExtension targets it by name. Its hostname is
+#          cluster-specific, so base leaves it off and overlays/<cluster> adds
+#          it; the extension derives the public host from it.
+#
+#   mcps   The backend one. Each registered MCP server gets an HTTPRoute with a
+#          made-up <server>.mcp.local hostname attached here, which is how the
+#          router addresses a server inside Envoy. The name never needs to
+#          resolve. OVN Recon's operator looks for a listener named exactly
+#          `mcps` (else the first wildcard listener that is not the public one).
+#
+# allowedRoutes from All on `mcps`: every MCP server registers from its own
+# namespace (OVN Recon from ovn-recon). OVN Recon's operator does not check
+# this, and a listener that admits only its own namespace refuses the route
+# without any error on the OvnRecon CR.
+#
+# allowedRoutes from Same on `mcp`: the only route that belongs there is the
+# one the extension's controller creates, in this namespace.
+#
+# WHY HTTP AND NOT HTTPS LIKE maas-default-gateway. This is the layout Red
+# Hat's "Install the MCP gateway" guide uses (HTTP listener on 8080, edge
+# Route). It also sidesteps two problems an HTTPS listener would bring:
+#   - a listener with a hostname only accepts TLS that names it (SNI), and the
+#     router is not known to send one on a reencrypt hop;
+#   - the broker calls back through the gateway ("hairpin") and would need the
+#     listener's CA handed to it (spec.caCertBundleRef).
+# The cost is that the hop from the router to the gateway pod is unencrypted
+# inside the cluster network.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: mcp-gateway
+  namespace: mcp-gateway
+  labels:
+    # Lets Connectivity Link attach an AuthPolicy here later.
+    kuadrant.io/gateway: "true"
+    app.kubernetes.io/name: mcp-gateway
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  gatewayClassName: openshift-default
+  infrastructure:
+    parametersRef:
+      group: ""
+      kind: ConfigMap
+      name: mcp-gateway-options
+  listeners:
+    - name: mcp
+      port: 8080
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: mcps
+      hostname: "*.mcp.local"
+      port: 8080
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All

@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - route.yaml
+
+# The public hostname, on the listener the MCPGatewayExtension targets. The
+# extension's controller reads it to name the HTTPRoute it creates and to tell
+# the broker its own public address. Must match the Route's host.
+patches:
+  - target:
+      kind: Gateway
+      name: mcp-gateway
+    patch: |-
+      - op: add
+        path: /spec/listeners/0/hostname
+        value: mcp.apps.hub.lab.bewley.net
