@@ -20,8 +20,15 @@
 # vector. Values are produced by a shell builtin for the same reason.
 #
 # Usage:
-#   scripts/create-keycloak-realm-secrets.sh              # create the item
-#   scripts/create-keycloak-realm-secrets.sh --dry-run    # show structure, values masked
+#   scripts/create-keycloak-realm-secrets.sh                 # create the item
+#   scripts/create-keycloak-realm-secrets.sh --dry-run       # show structure, values masked
+#   scripts/create-keycloak-realm-secrets.sh --add-missing   # add fields the item lacks
+#
+# --add-missing is for an item that predates a field, such as
+# ocp-sno1-client-secret, added when sno1 got a client. It generates values
+# only for fields the item does not have and never changes existing ones.
+# `op item edit` takes the new item as a JSON template FILE, so the values pass
+# through a mode-600 temp file that is removed on exit.
 #
 # Override with env: VAULT, TITLE, LENGTH.
 set -euo pipefail
@@ -35,6 +42,7 @@ LENGTH="${LENGTH:-32}"
 # unsynced and the realm import waiting.
 FIELDS=(
   ocp-hub-client-secret
+  ocp-sno1-client-secret
   admin-password
   dev1-password
   dev2-password
@@ -44,7 +52,13 @@ FIELDS=(
 )
 
 DRY_RUN=0
-[[ "${1:-}" == "--dry-run" ]] && DRY_RUN=1
+ADD_MISSING=0
+case "${1:-}" in
+  --dry-run) DRY_RUN=1 ;;
+  --add-missing) ADD_MISSING=1 ;;
+  "") ;;
+  *) echo "Usage: $0 [--dry-run | --add-missing]" >&2; exit 2 ;;
+esac
 
 for c in op jq; do
   command -v "$c" >/dev/null || { echo "ERROR: $c is required" >&2; exit 1; }
@@ -53,6 +67,34 @@ done
 # Excludes quotes, backslash, backtick and $ so a value can never be misread by
 # a shell, by YAML, or by JSON on the way through.
 gen() { LC_ALL=C tr -dc 'A-Za-z0-9!@#%^_+=-' < /dev/urandom | head -c "$LENGTH"; }
+
+if (( ADD_MISSING )); then
+  umask 077
+  current=$(mktemp); tmpl=$(mktemp)
+  trap 'rm -f "$current" "$tmpl"' EXIT
+  # Existing values go to a file, never into an argument vector.
+  op item get "$TITLE" --vault "$VAULT" --format json > "$current"
+  missing=()
+  for f in "${FIELDS[@]}"; do
+    jq -e --arg f "$f" 'any(.fields[]?; .label == $f)' "$current" >/dev/null || missing+=("$f")
+  done
+  if (( ${#missing[@]} == 0 )); then
+    echo "\"$TITLE\" already has every field. Nothing to do."
+    exit 0
+  fi
+  echo "Adding to \"$TITLE\": ${missing[*]}"
+  for f in "${missing[@]}"; do
+    printf '%s\t%s\n' "$f" "$(gen)"
+  done | jq -R -s --slurpfile item "$current" '
+    . as $raw
+    | $item[0]
+    | .fields += ($raw | split("\n") | map(select(length > 0)) | map(
+        split("\t") | {id: .[0], type: "CONCEALED", label: .[0], value: .[1]}
+      ))' > "$tmpl"
+  op item edit "$TITLE" --vault "$VAULT" --template "$tmpl" >/dev/null
+  echo "Done. Existing fields are unchanged."
+  exit 0
+fi
 
 if (( ! DRY_RUN )) && op item get "$TITLE" --vault "$VAULT" >/dev/null 2>&1; then
   cat >&2 <<EOF

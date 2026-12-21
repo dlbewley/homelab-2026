@@ -45,6 +45,10 @@ spec:
       secret:
         name: homelab-realm-secrets
         key: OCP_HUB_CLIENT_SECRET
+    OCP_SNO1_CLIENT_SECRET:
+      secret:
+        name: homelab-realm-secrets
+        key: OCP_SNO1_CLIENT_SECRET
     HOMELAB_ADMIN_PASSWORD:
       secret:
         name: homelab-realm-secrets
@@ -217,6 +221,39 @@ spec:
             config:
               # false → "cluster-admins" rather than "/cluster-admins", which is
               # what an OpenShift Group name looks like.
+              full.path: "false"
+              claim.name: groups
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+      # sno1: the same settings as ocp-hub above, which explains each one.
+      #
+      # ADDED AFTER THE REALM WAS IMPORTED. KeycloakRealmImport only imports
+      # once, so this entry alone does not create the client in the running
+      # realm; it has to be added there as well. See
+      # manifests/config/keycloak/README.md, "Adding a cluster's client".
+      - clientId: ocp-sno1
+        name: OpenShift — sno1
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        secret: ${OCP_SNO1_CLIENT_SECRET}
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        serviceAccountsEnabled: false
+        redirectUris:
+          - https://oauth-openshift.apps.sno1.lab.bewley.net/oauth2callback/keycloak
+        webOrigins:
+          - https://oauth-openshift.apps.sno1.lab.bewley.net
+        defaultClientScopes:
+          - openid
+          - profile
+          - email
+        protocolMappers:
+          - name: groups
+            protocol: openid-connect
+            protocolMapper: oidc-group-membership-mapper
+            config:
               full.path: "false"
               claim.name: groups
               id.token.claim: "true"

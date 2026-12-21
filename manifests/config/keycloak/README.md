@@ -172,7 +172,8 @@ with one field per value below:
 
 | Field | Purpose |
 |---|---|
-| `ocp-hub-client-secret` | shared with OpenShift's OAuth server |
+| `ocp-hub-client-secret` | shared with the hub's OAuth server |
+| `ocp-sno1-client-secret` | shared with sno1's OAuth server |
 | `admin-password` | `dlbewley`, the `cluster-admins` account |
 | `dev1-password` … `dev3-password` | test accounts in `developers` |
 | `alice-password`, `bob-password` | test accounts in `developers` |
@@ -252,6 +253,31 @@ curl -sS --cacert <(oc extract secret/homelab-ca-tls -n cert-manager --keys=tls.
 ```
 
 Should print the `homelab` issuer URL.
+
+### Adding a cluster's client
+
+Because the import runs once, a client added to `realm-homelab.yaml` after the
+realm exists is in git but **not in Keycloak**. Adding sno1's took four steps:
+
+1. Add the client to `clients` in `realm-homelab.yaml`, with its own
+   `${OCP_<CLUSTER>_CLIENT_SECRET}` placeholder, and the placeholder to
+   `spec.placeholders`.
+2. Add the field to `scripts/create-keycloak-realm-secrets.sh` and to
+   `externalsecret-realm.yaml`, then create it in 1Password:
+
+   ```bash
+   scripts/create-keycloak-realm-secrets.sh --add-missing
+   ```
+
+3. Create the client in the running realm, with the same client ID, redirect
+   URI and secret as git, using the admin console or `kcadm.sh` in the
+   `keycloak-0` pod. The secret must be the 1Password value, or the cluster's
+   login fails with `unauthorized_client`.
+4. Add `manifests/config/oauth/overlays/<cluster>` and list it in that cluster's
+   `config.yaml`.
+
+A rebuilt hub gets every client from the import, so step 3 is only for a
+realm that already exists.
 
 ## Not done here
 

@@ -50,6 +50,13 @@ spec:
           - name: cert-manager
             namespace: cert-manager-operator
             path: manifests/config/cert-manager/overlays/sno1
+          # Keycloak on the hub as sno1's identity provider. Needs the homelab-ca
+          # ConfigMap from cert-manager and the ocp-sno1 client in the hub's
+          # realm, so converges by retry. Group membership comes from
+          # bootstrap/rbac.yaml.
+          - name: oauth
+            namespace: openshift-config
+            path: manifests/config/oauth/overlays/sno1
   template:
     metadata:
       name: 'sno1-cfg-{{ .name }}'
