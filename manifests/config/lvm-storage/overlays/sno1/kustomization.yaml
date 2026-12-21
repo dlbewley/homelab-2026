@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+# sno1 and its extra worker sno2 each present one empty 512GiB disk as sdb, at
+# the same SCSI address (verified 2026-12-21 via `oc debug node/<n> -- lsblk`
+# and `ls -l /dev/disk/by-path`). by-path rather than by-id because a required
+# path must exist on every selected node, and the by-id WWN differs per VM
+# while the controller slot does not. Naming the disk also keeps the 120GiB
+# root disk, sda, out of the volume group whatever discovery would decide.
+patches:
+  - target:
+      kind: LVMCluster
+      name: lvmcluster
+    patch: |-
+      - op: add
+        path: /spec/storage/deviceClasses/0/deviceSelector
+        value:
+          paths:
+            - /dev/disk/by-path/pci-0000:03:00.0-scsi-0:0:1:0

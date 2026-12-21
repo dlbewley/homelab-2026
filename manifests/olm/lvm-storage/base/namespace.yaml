@@ -1,0 +1,21 @@
+---
+# openshift-lvm-storage is the operator's suggested namespace from 5.0 on
+# (earlier releases used openshift-storage, which ODF also wants).
+#
+# The pod-security labels are from the documented CLI install: vg-manager runs
+# privileged on every node to drive LVM. The workload annotation is from the
+# CSV's suggested-namespace-template and only matters with workload
+# partitioning, which is a single-node feature — the audience for this
+# component.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openshift-lvm-storage
+  labels:
+    openshift.io/cluster-monitoring: "true"
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/warn: privileged
+  annotations:
+    workload.openshift.io/allowed: management
+    argocd.argoproj.io/sync-wave: "0"

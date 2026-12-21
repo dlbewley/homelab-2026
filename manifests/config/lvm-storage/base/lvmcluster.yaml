@@ -1,0 +1,28 @@
+---
+# One volume group, 'vg1', with a thin pool. The operator publishes it as the
+# StorageClass 'lvms-vg1' and a VolumeSnapshotClass of the same name, and
+# `default: true` makes that StorageClass the cluster default.
+#
+# Which disks join the volume group is hardware-specific and belongs in an
+# overlay (deviceSelector.paths). Built without one, this base takes every
+# empty disk it finds when the volume group is first created and none after
+# that (deviceDiscoveryPolicy defaults to Static for a new volume group).
+#
+# No nodeSelector: every node without a NoSchedule taint gets its own 'vg1'.
+# On single-node that is the node. On more than one node each volume group is
+# still local — a PV lives on one node and its pod is pinned there.
+apiVersion: lvm.topolvm.io/v1alpha1
+kind: LVMCluster
+metadata:
+  name: lvmcluster
+  namespace: openshift-lvm-storage
+spec:
+  storage:
+    deviceClasses:
+      - name: vg1
+        default: true
+        fstype: xfs
+        thinPoolConfig:
+          name: thin-pool-1
+          sizePercent: 90
+          overprovisionRatio: 10
