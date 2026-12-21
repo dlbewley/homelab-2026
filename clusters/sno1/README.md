@@ -19,14 +19,19 @@ sno1-root                      ← this directory
 ├── sno1-olm-nmstate
 ├── sno1-olm-bewley-catalog
 ├── sno1-olm-ovn-recon
+├── sno1-olm-external-secrets
+├── sno1-olm-cert-manager
 ├── sno1-cfg-lvm-storage       ← manifests/config/*
 ├── sno1-cfg-nmstate
-└── sno1-cfg-ovn-recon
+├── sno1-cfg-ovn-recon
+├── sno1-cfg-external-secrets
+└── sno1-cfg-cert-manager
 ```
 
-There is no External Secrets, cert-manager or OAuth here yet, so no 1Password
-token is needed, the router serves its built-in certificate, and `kubeadmin`
-is the only login.
+The router serves a `*.apps.sno1.lab.bewley.net` certificate signed by the
+lab-wide `Bewley Homelab CA`, which comes from 1Password — so a client that
+trusts the hub trusts sno1. There is no OAuth yet: `kubeadmin` is the only
+login.
 
 ## Apply
 
@@ -48,6 +53,36 @@ oc apply -k clusters/sno1
 ```
 
 Applied once by hand. After that `sno1-root` self-manages this directory.
+
+### Seed the 1Password token
+
+**The one secret GitOps cannot create.** Until it exists the `1password-sdk`
+store stays `Ready: False`, no CA is fetched, and `sno1-cfg-cert-manager`
+retries. Once Argo CD has created the `external-secrets` namespace:
+
+```bash
+oc get ns external-secrets
+```
+
+```bash
+oc create secret generic onepassword-connect-token \
+  --namespace external-secrets \
+  --from-literal=token="$(op read 'op://development/eso-service-account/token')"
+```
+
+Same token as the hub; adjust the `op://` reference if yours lives elsewhere.
+A rebuild needs this step again. See
+[external-secrets](../../manifests/config/external-secrets/README.md).
+
+### What applying cert-manager does to the node
+
+- `proxy/cluster` gains the homelab CA as a trusted bundle. The Machine Config
+  Operator writes it to the node and restarts services there; it does not
+  reboot.
+- The router switches to the wildcard certificate. With one router replica,
+  ingress drops briefly.
+- `kubeadmin` keeps working throughout. The API server may restart to pick up
+  the new trust bundle; on sno1 that is about a minute of refused connections.
 
 ### Adopting operators installed from the console
 
@@ -86,5 +121,20 @@ oc get operatorgroup,csv -n ovn-recon
 oc get lvmcluster -n openshift-lvm-storage
 ```
 
+```bash
+oc get clustersecretstore,clusterissuer
+```
+
+```bash
+echo | openssl s_client -connect console-openshift-console.apps.sno1.lab.bewley.net:443 2>/dev/null | openssl x509 -noout -issuer
+```
+
 Expect every Application Synced and Healthy, one OperatorGroup per namespace,
-every CSV `Succeeded`, and the LVMCluster `Ready`.
+every CSV `Succeeded`, the LVMCluster `Ready`, both stores and the `homelab-ca`
+issuer `Ready`, and the router's issuer `Bewley Homelab CA`. Then:
+
+```bash
+oc get co
+```
+
+Nothing Degraded; see the cert-manager README for `RouterCertsDegraded`.

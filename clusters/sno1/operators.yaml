@@ -38,6 +38,16 @@ spec:
           - name: ovn-recon
             namespace: ovn-recon
             path: manifests/olm/ovn-recon/overlays/sno1
+          # AllNamespaces-only. Operator in external-secrets-operator; its
+          # operand, and the hand-made 1Password token, in external-secrets.
+          - name: external-secrets
+            namespace: external-secrets-operator
+            path: manifests/olm/external-secrets/base
+          # Carries the TrustManager Technology Preview gate; see
+          # manifests/config/cert-manager/README.md.
+          - name: cert-manager
+            namespace: cert-manager-operator
+            path: manifests/olm/cert-manager/base
   template:
     metadata:
       name: 'sno1-olm-{{ .name }}'
