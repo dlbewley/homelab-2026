@@ -1,0 +1,12 @@
+---
+# OwnNamespace/SingleNamespace only — no AllNamespaces support.
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: lvm-storage-operatorgroup
+  namespace: openshift-lvm-storage
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  targetNamespaces:
+    - openshift-lvm-storage

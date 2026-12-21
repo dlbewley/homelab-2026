@@ -1,0 +1,21 @@
+---
+# Channel verified against the live sno1 cluster (OpenShift 5.0.4) on 2026-12-21:
+#   oc get packagemanifest lvms-operator -n openshift-marketplace \
+#     -o jsonpath='{.status.defaultChannel}'
+#   -> stable-5.0  (lvms-operator.v5.0.0)
+#
+# Like ODF, the channel tracks the OpenShift release, so it moves with every
+# cluster upgrade. Re-check with scripts/verify-channels.sh after one.
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: lvms-operator
+  namespace: openshift-lvm-storage
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  name: lvms-operator
+  channel: stable-5.0
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Automatic

@@ -1,0 +1,27 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+# Optional: the base alone would have found this disk. sno1 names it because
+# it was created that way, and the operator refuses to remove the last path
+# from an existing device class, so going pathless here means recreating the
+# LVMCluster.
+#
+# sno1 is a single node with one empty 512GiB disk as sdb (verified
+# 2026-12-21 via `oc debug node/sno1 -- lsblk` and `ls -l /dev/disk/by-path`).
+# The path means "unit 1 on the first SCSI controller", which is where
+# scripts/create-vm.sh attaches the data disk. by-path rather than by-id so the
+# value would still hold for another VM built the same way: a required path
+# must exist on every selected node, and the by-id WWN is unique per VM.
+patches:
+  - target:
+      kind: LVMCluster
+      name: lvmcluster
+    patch: |-
+      - op: add
+        path: /spec/storage/deviceClasses/0/deviceSelector
+        value:
+          paths:
+            - /dev/disk/by-path/pci-0000:03:00.0-scsi-0:0:1:0
