@@ -1,7 +1,7 @@
 # sno1
 
 Single-node OpenShift. `apps.sno1.lab.bewley.net`, OpenShift 5.0.4, platform
-**None** on a vSphere VM, infra ID `sno1-flm8j`.
+**None** on a vSphere VM. Rebuilt regularly for testing.
 
 It runs its own Argo CD, like the hub. The hub does not manage it.
 
