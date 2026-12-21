@@ -9,13 +9,12 @@ resources:
 # from an existing device class, so going pathless here means recreating the
 # LVMCluster.
 #
-# sno1 and its extra worker sno2 each present one empty 512GiB disk as sdb, at
-# the same SCSI address (verified 2026-12-21 via `oc debug node/<n> -- lsblk`
-# and `ls -l /dev/disk/by-path`). The path means "unit 1 on the first SCSI
-# controller", which is where scripts/create-vm.sh attaches the data disk.
-# by-path rather than by-id because a required path must exist on every
-# selected node, and the by-id WWN differs per VM while the controller slot
-# does not.
+# sno1 is a single node with one empty 512GiB disk as sdb (verified
+# 2026-12-21 via `oc debug node/sno1 -- lsblk` and `ls -l /dev/disk/by-path`).
+# The path means "unit 1 on the first SCSI controller", which is where
+# scripts/create-vm.sh attaches the data disk. by-path rather than by-id so the
+# value would still hold for another VM built the same way: a required path
+# must exist on every selected node, and the by-id WWN is unique per VM.
 patches:
   - target:
       kind: LVMCluster

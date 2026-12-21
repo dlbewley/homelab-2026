@@ -80,4 +80,6 @@ oc get lvmcluster -n openshift-lvm-storage
 ```
 
 Verified on sno1 (OpenShift 5.0.4, lvms-operator.v5.0.0) on 2026-12-21:
-provisioning on both nodes, snapshot and restore, and online expansion.
+provisioning, snapshot and restore, and online expansion. sno1 had a temporary
+second worker during that test, and each node got its own `vg1`; it has since
+been removed and sno1 is a true single node.
