@@ -293,13 +293,18 @@ cluster should be able to read the secrets meant for it and nothing else.
 
 | Secret | 1Password reference | ExternalSecret key |
 |---|---|---|
-| Anthropic API key | `op://eso/Anthropic/rhoai` | `Anthropic/rhoai` |
-| OpenAI API key | `op://eso/OpenAI/token` | `OpenAI/token` |
-| LM Studio token | `op://eso/LM Studio/tokens/blackout` | `LM Studio/tokens/blackout` |
+| Anthropic API key | `op://eso/Anthropic/rhoai` | `h32gygd65xbghumxkoxus2ycte/rhoai` |
+| OpenAI API key | `op://eso/OpenAI/token` | `i62vcabpqmkbazzbgracqhjnku/token` |
+| LM Studio token | `op://eso/LM Studio/tokens/blackout` | `jxuffpk6yzk4qtkgcw7lh5ubvy/tokens/blackout` |
 
-The key is the reference without the vault: `<item>/<field>`, or
-`<item>/<section>/<field>` when the field is in a section. Both forms resolve
-through this store.
+The key is the reference without the vault, with the item named by its UUID
+rather than its title: `<item-uuid>/<field>`, or
+`<item-uuid>/<section>/<field>` when the field is in a section. Both forms
+resolve through this store. A UUID saves the SDK a lookup on every refresh.
+Moving an item to another vault, or deleting and re-creating it, gives it a
+new UUID; run [`scripts/sync-1password-ids.sh`](../../../scripts/sync-1password-ids.sh)
+to update the keys. A new key can be written by title (`OpenAI/token`) and
+the same script converts it.
 
 An item saved in any other vault is invisible to the cluster and its
 ExternalSecret reports `SecretSyncedError`. The LM Studio token started out in
@@ -327,7 +332,8 @@ oc get secret anthropic-api-key openai-api-key lmstudio-blackout-api-key -n maas
 
 To rotate either credential, change it at its source (the Anthropic Console, or
 LM Studio's server settings), update the 1Password item, and External Secrets
-picks it up within the hour.
+picks it up within 12h, or at once with the `force-sync` annotation in
+[the external-secrets README](../external-secrets/README.md).
 
 ## Verifying the models
 

@@ -16,6 +16,7 @@ the second needs a cluster; the third needs neither.
 | [`create-keycloak-realm-secrets.sh`](create-keycloak-realm-secrets.sh) | day 2 — secret bootstrap | `op` + `jq` |
 | [`create-github-oauth-secret.sh`](create-github-oauth-secret.sh) | day 2 — secret bootstrap | `op` + `jq` |
 | [`export-homelab-ca.sh`](export-homelab-ca.sh) | day 2 — secret bootstrap | logged-in `oc` + `op` + `jq` + `openssl` |
+| [`sync-1password-ids.sh`](sync-1password-ids.sh) | day 2 — secret maintenance | `op` + `jq` + `perl` |
 | [`validate.sh`](validate.sh) | repo validation | `kustomize` (or `oc`/`kubectl`) |
 
 That last distinction decides what CI can enforce. `validate.sh` needs nothing
@@ -409,6 +410,28 @@ than an export. Before publishing it checks `basicConstraints CA:TRUE` and that
 the private key matches the certificate — a mismatched pair distributed to every
 cluster is a failure worth catching locally. The key is never printed and never
 becomes a process argument.
+
+## `sync-1password-ids.sh`
+
+The 1Password store names its vault, and every ExternalSecret key names its
+item, by UUID, with the title in a trailing comment. A UUID saves External
+Secrets a lookup on each refresh, but changes when an item is deleted and
+re-created or moved to another vault. This script looks every title up again
+and rewrites the UUIDs that have changed. It also converts keys still written
+by title (`key: OpenAI/token`), so a new ExternalSecret can be written that way.
+
+```bash
+./sync-1password-ids.sh --dry-run
+```
+
+```bash
+./sync-1password-ids.sh
+```
+
+Two 1Password calls in all, however many references there are. `--dry-run`
+changes nothing and exits 1 if anything is out of date. Either mode exits 1 if a
+title is not in the vault or names more than one item; those references are
+left for you to fix by hand.
 
 ---
 
