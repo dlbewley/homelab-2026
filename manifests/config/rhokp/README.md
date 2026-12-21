@@ -23,6 +23,46 @@ documentation, errata and CVEs), reachable through the same Route at
 <https://docs.apps.hub.lab.bewley.net/mcp> (streamable HTTP, POST). It has no
 authentication of its own, like the portal itself.
 
+### Stale documentation links
+
+The links in the search results are dead ends for OpenShift 4.20 and later.
+Red Hat moved those docs from books to one page per topic, but the
+`online_source_url` the `search` tool returns still has the old book form
+(`/html-single/<book>/index#<anchor>`). It redirects to the version's landing
+page with a 200, so it looks fine to a status check but loses the topic. Links
+for 4.19 and earlier still work.
+
+The workaround is in the client, not in this deployment: tell the agent to
+find the current page before it hands out a link. For Claude Code, add this to
+`~/.claude/CLAUDE.md` (all projects) or to a project's `CLAUDE.md`:
+
+````markdown
+# OpenShift documentation links
+
+Red Hat moved the OpenShift Container Platform docs for 4.20 and later (including 5.0) from books to one page per topic. Old book URLs (`.../<version>/html/...` and `.../<version>/html-single/<book>/index#<anchor>`) now redirect to the version's landing page and lose the topic. Docs search tools, such as the `rhokp` MCP server, may still return the old URLs.
+
+Before giving me a docs.redhat.com link for OpenShift 4.20 or later:
+
+1. Do not pass on a `/html/` or `/html-single/` URL, and do not guess the new page name from the old anchor.
+2. Look up the section title on the version's landing page, which links to every topic. In a `rhokp` result, the title is the last part of `headings`, without its section number. Set the version and title:
+
+   ```bash
+   v=5.0 t='canary rollout'
+   curl -sL --compressed "https://docs.redhat.com/en/documentation/openshift_container_platform/$v" | tr '\n' ' ' | perl -ne 'while (m{<a[^>]*href="(/en/documentation/[^"]+)"[^>]*>(.*?)</a>}g) { ($u,$t)=($1,$2); $t=~s/<[^>]+>//g; $t=~s/\s+/ /g; print "$t => https://docs.redhat.com$u\n" }' | grep -iF -- "$t" | sort -u
+   ```
+
+   If nothing matches, run it again in case the fetch failed, then try fewer words: titles can change between versions.
+3. Check the link. A 200 is not enough, because old URLs also end in a 200 on the landing page. The final URL must be the one you asked for, and the page title must name the topic:
+
+   ```bash
+   curl -sL --compressed -w '\n%{http_code} %{url_effective}\n' '<url>' | grep -oE '<title[^>]*>[^<]*|^[0-9]{3} http.*'
+   ```
+
+4. If you cannot find or check the topic page, say so instead of giving me an unchecked deep link.
+
+Book URLs for 4.19 and earlier still worked as of 2026-12-21. If one redirects to a landing page, use the steps above.
+````
+
 ## Manual step: the access key
 
 Generate a key at <https://access.redhat.com/offline/access> and store it in
