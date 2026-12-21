@@ -68,6 +68,10 @@ Overwriting would replace the lab's root CA. If that is genuinely what you want
 — a CA rotation — every client trusting the old root must be updated, and every
 certificate it signed will be reissued. Delete the item deliberately first:
   op item delete "$TITLE" --vault "$VAULT"
+
+The new item gets a new UUID, which the ExternalSecrets name it by. After
+re-creating it, update them and commit the result:
+  scripts/sync-1password-ids.sh
 EOF
   exit 1
 fi

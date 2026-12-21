@@ -36,9 +36,32 @@ what the `allow-external-secrets-egress` NetworkPolicy in
 authenticate even with a valid token.
 
 The service account must be granted read access to the **`eso` vault**
-(`spec.provider.onepasswordSDK.vault`). A token that authenticates fine but
-cannot see that vault produces confusing empty-result errors rather than an
-auth failure.
+(`spec.provider.onepasswordSDK.vault`, set by its UUID
+`7l6mbq3socznmvprfssyi5vpme` to save the SDK resolving the name). A token that
+authenticates fine but cannot see that vault produces confusing empty-result
+errors rather than an auth failure.
+
+ExternalSecrets that read this store refresh every 12h, to stay well inside
+1Password's API rate limits. After changing an item in 1Password, pull it
+now rather than waiting:
+
+```bash
+oc annotate externalsecret <name> -n <namespace> force-sync="$(date +%s)" --overwrite
+```
+
+The store names the vault, and each ExternalSecret key names its item, by UUID
+rather than title, with the title in a trailing comment:
+
+```yaml
+key: c6fk442rm7xys53pgeslvawdxi/admin-password # keycloak-homelab/admin-password
+```
+
+A UUID changes when an item is deleted and re-created or moved between
+vaults. [`scripts/sync-1password-ids.sh`](../../../scripts/sync-1password-ids.sh)
+looks each title up again and rewrites any UUID that has changed; it also
+converts keys written by title, so a new ExternalSecret can be written that way
+first. It makes two 1Password calls in all. `--dry-run` reports drift and exits
+1 without changing anything.
 
 ## Manual step: the token
 

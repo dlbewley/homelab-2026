@@ -106,6 +106,10 @@ To rotate one field without touching the others:
 To start over, delete it first — note this invalidates any password already in
 use, and the realm import must be re-run to pick up new values:
   op item delete "$TITLE" --vault "$VAULT"
+
+The new item gets a new UUID, which the ExternalSecrets name it by. After
+re-creating it, update them and commit the result:
+  scripts/sync-1password-ids.sh
 EOF
   exit 1
 fi
