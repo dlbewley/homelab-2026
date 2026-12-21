@@ -3,10 +3,16 @@
 # StorageClass 'lvms-vg1' and a VolumeSnapshotClass of the same name, and
 # `default: true` makes that StorageClass the cluster default.
 #
-# Which disks join the volume group is hardware-specific and belongs in an
-# overlay (deviceSelector.paths). Built without one, this base takes every
-# empty disk it finds when the volume group is first created and none after
-# that (deviceDiscoveryPolicy defaults to Static for a new volume group).
+# No disk is named. With no deviceSelector and deviceDiscoveryPolicy Static,
+# each node's volume group takes every empty disk present when it is first
+# created, and none that appear later. The OS disk is never a candidate: it has
+# partitions and filesystems. So on a machine with one blank data disk beside
+# the boot disk, this base is complete and needs no overlay.
+#
+# The policy is spelled out rather than left to the default because the default
+# differs for new and pre-existing volume groups. The operator warns that
+# pathless discovery is not recommended for production; an overlay that names
+# the disk (deviceSelector.paths) overrides the policy and silences that.
 #
 # No nodeSelector: every node without a NoSchedule taint gets its own 'vg1'.
 # On single-node that is the node. On more than one node each volume group is
@@ -21,6 +27,7 @@ spec:
     deviceClasses:
       - name: vg1
         default: true
+        deviceDiscoveryPolicy: Static
         fstype: xfs
         thinPoolConfig:
           name: thin-pool-1
