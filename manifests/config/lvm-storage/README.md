@@ -63,17 +63,12 @@ oc get lvmcluster lvmcluster -n openshift-lvm-storage -o jsonpath='{.status.devi
   wipe a disk before giving it to a new `LVMCluster`, or set
   `forceWipeDevicesAndDestroyAllData` in the overlay.
 
-## Applying by hand
+## On sno1
 
-Until a cluster has a `clusters/<name>/` directory:
-
-```bash
-oc apply -k manifests/olm/lvm-storage/base
-```
-
-```bash
-oc apply -k manifests/config/lvm-storage/overlays/sno1
-```
+Deployed by the `sno1-olm-lvm-storage` and `sno1-cfg-lvm-storage` Applications;
+see [clusters/sno1](../../../clusters/sno1). Pruning is on, so removing either
+element from that directory deletes what it manages. Clear the volumes first,
+as above.
 
 ```bash
 oc get lvmcluster -n openshift-lvm-storage

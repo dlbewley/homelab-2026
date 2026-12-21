@@ -6,7 +6,7 @@ Build and configure the Bewley homelab OpenShift clusters.
 |---|---|---|
 | Day 0 — build the cluster | [scripts/](scripts/) | shell + `govc` against vSphere |
 | Day 1 — install GitOps | [bootstrap/](bootstrap/) | `oc apply -k bootstrap/` |
-| Day 2 — configure the cluster | [clusters/](clusters/), [manifests/](manifests/) | ArgoCD: `oc apply -k clusters/hub` |
+| Day 2 — configure the cluster | [clusters/](clusters/), [manifests/](manifests/) | ArgoCD: `oc apply -k clusters/<name>` |
 
 ## Layout
 
@@ -37,7 +37,7 @@ Two rules keep this multi-cluster:
    component's `kustomization.yaml`. That keeps the repo URL in three files
    instead of one per component.
 
-Adding a second cluster is therefore `cp -r clusters/hub clusters/foo`, editing
+Adding another cluster is therefore `cp -r clusters/hub clusters/foo`, editing
 the element lists, and adding `overlays/foo/` wherever values differ.
 
 ## Bringing up a cluster

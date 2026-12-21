@@ -1,0 +1,72 @@
+---
+# What the 'sno1' cluster is configured to be, once the operators from
+# operators.yaml are installed.
+#
+# ORDERING: sync waves do not order these Applications relative to each other
+# or to the operator layer. An Application whose CRD does not exist yet fails,
+# backs off and succeeds once the operator lands. See clusters/hub/config.yaml
+# for the longer explanation.
+#
+# Path convention: overlays/sno1 when the component has cluster-specific
+# values, base when it does not.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: sno1-config
+  namespace: openshift-gitops
+spec:
+  goTemplate: true
+  goTemplateOptions:
+    - missingkey=error
+  generators:
+    - list:
+        elements:
+          # LVMCluster: volume group vg1 on the node's data disk, published as
+          # the default StorageClass lvms-vg1. Deleting this element prunes
+          # the LVMCluster; delete every PVC and snapshot it provisioned
+          # first. See manifests/config/lvm-storage/README.md.
+          - name: lvm-storage
+            namespace: openshift-lvm-storage
+            path: manifests/config/lvm-storage/overlays/sno1
+          # Handler plus the machinenet localnet network. No
+          # NodeNetworkConfigurationPolicy: git changes no NIC on sno1.
+          - name: nmstate
+            namespace: openshift-nmstate
+            path: manifests/config/nmstate/base
+          # Console plugin only. The hub overlay turns on the MCP endpoint,
+          # which needs an MCP gateway sno1 does not have.
+          - name: ovn-recon
+            namespace: ovn-recon
+            path: manifests/config/ovn-recon/base
+  template:
+    metadata:
+      name: 'sno1-cfg-{{ .name }}'
+      labels:
+        homelab.bewley.net/cluster: sno1
+        homelab.bewley.net/layer: config
+        homelab.bewley.net/component: '{{ .name }}'
+    spec:
+      project: sno1
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ .namespace }}'
+      source:
+        repoURL: https://github.com/dlbewley/homelab-2026.git
+        targetRevision: main
+        path: '{{ .path }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=false
+          # Operators fill in large parts of these CRs. Server-side apply lets
+          # ArgoCD own only the fields git declares instead of overwriting the
+          # whole object.
+          - ServerSideApply=true
+        retry:
+          limit: 20
+          backoff:
+            duration: 15s
+            factor: 2
+            maxDuration: 5m

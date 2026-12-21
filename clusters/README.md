@@ -12,6 +12,9 @@ Each cluster directory holds four files:
 | `operators.yaml` | ApplicationSet — which operators to install |
 | `config.yaml` | ApplicationSet — how they are configured |
 
+Current clusters: [hub](hub/) and [sno1](sno1/), a single node with a much
+shorter component list. Each runs its own Argo CD.
+
 ## Adding a cluster
 
 ```bash
@@ -29,6 +32,12 @@ Then:
    at `base` — see the `virtualization` element in `hub/config.yaml`.
 4. `oc kustomize clusters/foo` to confirm it builds.
 5. Against the new cluster: `oc apply -k bootstrap/`, then `oc apply -k clusters/foo`.
+
+If the cluster already has operators installed from the console, compare
+OperatorGroups first (`oc get operatorgroup -A`). The console generates a name
+with a random suffix, git adds its own beside it, and OLM fails every CSV in a
+namespace that holds two. [sno1](sno1/README.md#adopting-operators-installed-from-the-console)
+gives the order to do it in.
 
 If step 3 makes you want to edit something under `manifests/*/base/`, that is
 the signal a cluster-specific value leaked into a shared base — move it to an

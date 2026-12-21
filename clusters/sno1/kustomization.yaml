@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Applied once by hand (`oc apply -k clusters/sno1`), then self-managed by the
+# sno1-root Application in root.yaml.
+namespace: openshift-gitops
+
+resources:
+  - appproject.yaml
+  - root.yaml
+  - operators.yaml
+  - config.yaml

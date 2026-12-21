@@ -1,0 +1,70 @@
+---
+# Which operators the 'sno1' cluster gets.
+#
+# Adding an operator to this cluster is one element below. Removing one is
+# deleting that element — the generated Application goes away and, because
+# prune is on for this layer, so do its Subscription/OperatorGroup/Namespace.
+#
+# sno1 is one node with 32GiB of memory. Before adding anything the hub runs,
+# check what it requests: ODF, ACM and RHOAI do not fit, and components that
+# move work between nodes (workload-availability, descheduler) have nothing to
+# do here.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: sno1-operators
+  namespace: openshift-gitops
+spec:
+  goTemplate: true
+  goTemplateOptions:
+    - missingkey=error
+  generators:
+    - list:
+        elements:
+          # LVM Storage, in place of the hub's local-storage and odf. Do NOT
+          # delete this element while anything uses an lvms-vg1 volume.
+          - name: lvm-storage
+            namespace: openshift-lvm-storage
+            path: manifests/olm/lvm-storage/base
+          - name: nmstate
+            namespace: openshift-nmstate
+            path: manifests/olm/nmstate/base
+          # Catalog serving Bewley-built operators. Its own component so a
+          # prune of any one operator cannot remove it.
+          - name: bewley-catalog
+            namespace: openshift-marketplace
+            path: manifests/olm/bewley-catalog/base
+          # Overlay rather than base: sno1 follows the pre-release channel.
+          - name: ovn-recon
+            namespace: ovn-recon
+            path: manifests/olm/ovn-recon/overlays/sno1
+  template:
+    metadata:
+      name: 'sno1-olm-{{ .name }}'
+      labels:
+        homelab.bewley.net/cluster: sno1
+        homelab.bewley.net/layer: olm
+        homelab.bewley.net/component: '{{ .name }}'
+    spec:
+      project: sno1
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ .namespace }}'
+      source:
+        repoURL: https://github.com/dlbewley/homelab-2026.git
+        targetRevision: main
+        path: '{{ .path }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          # The component declares its own Namespace so it can carry the
+          # cluster-monitoring label; do not let ArgoCD create a bare one.
+          - CreateNamespace=false
+        retry:
+          limit: 20
+          backoff:
+            duration: 15s
+            factor: 2
+            maxDuration: 5m
