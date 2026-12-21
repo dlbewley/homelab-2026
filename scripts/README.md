@@ -331,6 +331,17 @@ pulls.
 Refuses to overwrite an existing item, and prints the `op item edit` form for
 rotating a single field.
 
+When a field is added to the script after the item exists, such as
+`ocp-sno1-client-secret` for sno1's client, add just the missing ones:
+
+```bash
+./create-keycloak-realm-secrets.sh --add-missing
+```
+
+It generates values only for fields the item lacks and leaves existing ones
+alone. `op item edit` takes the item as a template *file*, so the values pass
+through a mode-600 temp file that is removed on exit.
+
 **Why this exists rather than a plain `op item create`.** Assignment statements
 take *literal* values, so
 

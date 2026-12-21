@@ -3,6 +3,15 @@
 Adds Keycloak as an OpenShift identity provider, so people log in as themselves
 rather than sharing `kubeadmin`.
 
+| Overlay | Providers | Keycloak client |
+|---|---|---|
+| `overlays/hub` | Keycloak, GitHub | `ocp-hub` |
+| `overlays/sno1` | Keycloak | `ocp-sno1` |
+
+Every cluster uses the one Keycloak on the hub, with its own client in the
+`homelab` realm. sno1 has no GitHub provider: a GitHub OAuth App has a single
+callback URL, so it would need an app of its own.
+
 ## Why IntegratedOAuth and not `Authentication type: OIDC`
 
 Verified against the live cluster:

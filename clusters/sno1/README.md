@@ -25,13 +25,17 @@ sno1-root                      ← this directory
 ├── sno1-cfg-nmstate
 ├── sno1-cfg-ovn-recon
 ├── sno1-cfg-external-secrets
-└── sno1-cfg-cert-manager
+├── sno1-cfg-cert-manager
+└── sno1-cfg-oauth
 ```
 
 The router serves a `*.apps.sno1.lab.bewley.net` certificate signed by the
 lab-wide `Bewley Homelab CA`, which comes from 1Password — so a client that
-trusts the hub trusts sno1. There is no OAuth yet: `kubeadmin` is the only
-login.
+trusts the hub trusts sno1.
+
+Login is through Keycloak on the hub, client `ocp-sno1` in the `homelab`
+realm, so it needs the hub up. `kubeadmin` is the fallback. Who is a cluster
+admin comes from `bootstrap/rbac.yaml`, the same as on the hub.
 
 ## Apply
 
@@ -73,6 +77,30 @@ oc create secret generic onepassword-connect-token \
 Same token as the hub; adjust the `op://` reference if yours lives elsewhere.
 A rebuild needs this step again. See
 [external-secrets](../../manifests/config/external-secrets/README.md).
+
+### Keycloak login
+
+Needs three things, in order:
+
+1. The 1Password field `keycloak-homelab/ocp-sno1-client-secret`, created once
+   with `scripts/create-keycloak-realm-secrets.sh --add-missing`.
+2. The `ocp-sno1` client in the hub's running realm. The realm import runs only
+   once, so a client added to git later must also be added by hand; see
+   [keycloak](../../manifests/config/keycloak/README.md#adding-a-clusters-client).
+3. The `homelab-ca` ConfigMap in `openshift-config`, which cert-manager creates.
+
+Until all three exist the Keycloak button is missing from sno1's login page.
+OpenShift reports no error for that, so check these:
+
+```bash
+oc get secret keycloak-client-secret -n openshift-config
+```
+
+```bash
+oc get cm homelab-ca -n openshift-config
+```
+
+A rebuild of sno1 needs none of this again; the client and the field outlive it.
 
 ### What applying cert-manager does to the node
 
