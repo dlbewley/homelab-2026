@@ -16,9 +16,16 @@ This component is easy to get wrong because there are two:
 The operator installs `AllNamespaces`-only, so its OperatorGroup has an empty
 spec rather than `targetNamespaces` like the other components in this repo.
 
+## No overlays
+
+Nothing here varies by cluster, so every cluster points at `base/`. Both
+stores are cluster-agnostic: the pull-secret store reads the
+`openshift-config/pull-secret` every cluster has, and the 1Password store reads
+the shared `eso` vault through a token each cluster is given by hand.
+
 ## Provider: 1Password SDK, not Connect
 
-`overlays/hub/clustersecretstore.yaml` uses the `onepasswordSDK` provider. The
+`base/clustersecretstore-1password.yaml` uses the `onepasswordSDK` provider. The
 controller talks to the 1Password service directly using a **service account
 token**. There is no Connect server to deploy, run or reach — which is the main
 reason to prefer it here.
@@ -58,7 +65,7 @@ lives. To avoid the shell, use
 
 > The secret is named `onepassword-connect-token` for continuity, but it holds
 > a **service account** token, not a Connect token. Renaming it means updating
-> `serviceAccountSecretRef.name` in `clustersecretstore.yaml` to match.
+> `serviceAccountSecretRef.name` in `clustersecretstore-1password.yaml` to match.
 
 Verify:
 

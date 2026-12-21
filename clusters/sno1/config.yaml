@@ -38,6 +38,18 @@ spec:
           - name: ovn-recon
             namespace: ovn-recon
             path: manifests/config/ovn-recon/base
+          # Both ClusterSecretStores. 1password-sdk stays Ready=False until the
+          # service-account token secret is created by hand; see
+          # clusters/sno1/README.md.
+          - name: external-secrets
+            namespace: external-secrets-operator
+            path: manifests/config/external-secrets/base
+          # The homelab CA from 1Password, cluster-wide trust in it, and a
+          # wildcard certificate for *.apps.sno1.lab.bewley.net on the router.
+          # Needs the 1Password store Ready, so converges by retry.
+          - name: cert-manager
+            namespace: cert-manager-operator
+            path: manifests/config/cert-manager/overlays/sno1
   template:
     metadata:
       name: 'sno1-cfg-{{ .name }}'
@@ -70,3 +82,15 @@ spec:
             duration: 15s
             factor: 2
             maxDuration: 5m
+      # Defaults the API server fills in on ExternalSecrets, which git does not
+      # declare. Without these the cert-manager Application never reports
+      # Synced. Same list as clusters/hub/config.yaml, which explains it.
+      ignoreDifferences:
+        - group: external-secrets.io
+          kind: ExternalSecret
+          jqPathExpressions:
+            - .spec.data[].remoteRef.conversionStrategy
+            - .spec.data[].remoteRef.decodingStrategy
+            - .spec.data[].remoteRef.metadataPolicy
+            - .spec.data[].remoteRef.nullBytePolicy
+            - .spec.target.deletionPolicy

@@ -94,7 +94,10 @@ re-extracted each time.
 > 1Password, so trusting it once covers the whole lab — including clusters that
 > do not exist yet.
 
-## What `overlays/hub` does
+## What the overlays do
+
+`overlays/hub` and `overlays/sno1` are the same two files with a different
+cluster domain.
 
 **`apps-wildcard`** — one certificate covering every Route on the cluster:
 console, ArgoCD, and any application Route. Defined in `openshift-ingress`, so
@@ -111,6 +114,9 @@ cluster-owned object. Same partial-apply pattern as the
 IngressController.
 
 ### Applying this triggers a router rollout
+
+On sno1 there is one router replica, so the rollout is a short ingress outage
+rather than a rolling restart.
 
 Expect browsers to warn until the homelab CA is trusted. That is the CA needing
 trust, not a broken certificate.

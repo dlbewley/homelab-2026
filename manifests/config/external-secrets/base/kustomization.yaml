@@ -5,3 +5,5 @@ resources:
   - externalsecretsconfig.yaml
   # Cluster-agnostic: every cluster has openshift-config/pull-secret.
   - clustersecretstore-pullsecret.yaml
+  # Cluster-agnostic too: each cluster supplies its own token secret.
+  - clustersecretstore-1password.yaml

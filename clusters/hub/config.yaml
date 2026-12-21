@@ -59,7 +59,7 @@ spec:
           # Secrets itself. See manifests/config/external-secrets/README.md.
           - name: external-secrets
             namespace: external-secrets-operator
-            path: manifests/config/external-secrets/overlays/hub
+            path: manifests/config/external-secrets/base
           # The Kuadrant instance, which is what makes the operator deploy
           # Authorino and Limitador. Its CRD arrives with the rhcl-operator
           # CSV, so this converges by retry.
