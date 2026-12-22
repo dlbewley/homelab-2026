@@ -48,6 +48,11 @@ spec:
           - name: cert-manager
             namespace: cert-manager-operator
             path: manifests/olm/cert-manager/base
+          # Installs anywhere, but VMs only start if the sno1 VM exposes VT-x;
+          # see clusters/sno1/README.md.
+          - name: virtualization
+            namespace: openshift-cnv
+            path: manifests/olm/virtualization/base
   template:
     metadata:
       name: 'sno1-olm-{{ .name }}'

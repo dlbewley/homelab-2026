@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+# Single node, so two parts of the base do not apply:
+#
+#   workloads            pins VMs to node-role.kubernetes.io/virtualization,
+#                        a label sno1 does not have. Kept, virt-handler would
+#                        run nowhere and no VM could start.
+#   liveMigrationConfig  there is no second node to migrate to. Single-node
+#                        OpenShift supports neither live migration nor
+#                        eviction strategies.
+patches:
+  - target:
+      kind: HyperConverged
+      name: kubevirt-hyperconverged
+    patch: |-
+      - op: remove
+        path: /spec/workloads
+      - op: remove
+        path: /spec/liveMigrationConfig
