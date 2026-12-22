@@ -84,6 +84,37 @@ spec:
         ui:
           enabled: true
   instanceSize: minimal
+  # CPU requests and receive replicas, sized from measurement.
+  #
+  # On 2026-12-22 this namespace requested 15.9 cores and used about 0.5, which
+  # left too little room to drain a node. instanceSize is already at its smallest
+  # and still requests 2 cores for each store shard; these override it.
+  #
+  # Only requests are set, no CPU limits, so nothing is throttled by this. Memory
+  # requests repeat the operator's own values so that setting cpu cannot drop them.
+  #
+  # receive runs with --receive.replication-factor=3, so 3 IS THE FLOOR. Three
+  # replicas still accept writes with one down, but not with two.
+  #
+  # store.replicas is left out on purpose: see OCPBUGS-111077 in the README.
+  advanced:
+    receive:
+      replicas: 3
+    store:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 1Gi
+    query:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 1Gi
+    queryFrontend:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
   observabilityAddonSpec:
     enableMetrics: true
     interval: 300
