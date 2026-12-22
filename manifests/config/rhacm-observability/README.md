@@ -56,21 +56,40 @@ Replica counts come from `spec.advanced.<component>.replicas`, not from
 observatoriumAPI,query,queryFrontend,queryFrontendMemcached,rbacQueryProxy,
 receive,rule,store,storeMemcached}`, each with its own `.replicas`.
 
-This matters because the sizes above are **per-replica**. Measured on hub
-2026-08-14 with `spec.advanced` unset, the totals are:
+This matters because the sizes above are **per-replica**. `receive` defaults to
+6 replicas; it is set to 3 here, which gives:
 
 | | replicas | each | total |
 |---|---|---|---|
-| receive | 6 | 20Gi | 120Gi |
+| receive | 3 | 20Gi | 60Gi |
 | compact | 1 | 50Gi | 50Gi |
 | store | 3 | 10Gi | 30Gi |
 | rule | 3 | 1Gi | 3Gi |
 | alertmanager | 3 | 1Gi | 3Gi |
-| | | | **206Gi** |
+| | | | **146Gi** |
 
-The per-disk sizing still did its job — at CRD defaults with these same replica
-counts it would be 736Gi. But 206Gi is not the ~82Gi the per-disk numbers alone
-suggest. Tracked in `homelab-2026-4pq.26`.
+Three is the floor for `receive`: it runs with a replication factor of 3, so with
+three replicas writes survive losing one pod, but not two.
+
+Scaling down does not delete PVCs. The StatefulSet's retention policy is
+`Retain`, so `data-observability-thanos-receive-default-{3,4,5}` (60Gi) stay
+until someone deletes them. Tracked in `homelab-2026-4pq.26`.
+
+### CPU requests are set explicitly too
+
+`instanceSize: minimal` is the smallest size and still requests far more than a
+hub watching only itself uses. Measured on hub 2026-12-22, the namespace
+requested 15.9 cores and used about 0.5:
+
+| | pods | default request | used per pod | here |
+|---|---|---|---|---|
+| store | 3 | 2 | under 10m | 100m |
+| query | 2 | 1 | under 15m | 100m |
+| query-frontend | 2 | 500m | under 5m | 100m |
+
+With `receive` at 3 replicas, that frees about 9.8 cores of requests. It makes
+room for node drains; it does **not** noticeably lower CPU use. No CPU limits are
+set, so queries can still burst. Raise these when a spoke is added.
 
 > Separately, ACM's default of **three store shards** triggers an upstream defect:
 > once the shards' block label sets converge, `thanos-query` returns HTTP 500 for
