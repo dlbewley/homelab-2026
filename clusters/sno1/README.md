@@ -21,12 +21,14 @@ sno1-root                      ← this directory
 ├── sno1-olm-ovn-recon
 ├── sno1-olm-external-secrets
 ├── sno1-olm-cert-manager
+├── sno1-olm-virtualization
 ├── sno1-cfg-lvm-storage       ← manifests/config/*
 ├── sno1-cfg-nmstate
 ├── sno1-cfg-ovn-recon
 ├── sno1-cfg-external-secrets
 ├── sno1-cfg-cert-manager
-└── sno1-cfg-oauth
+├── sno1-cfg-oauth
+└── sno1-cfg-virtualization
 ```
 
 The router serves a `*.apps.sno1.lab.bewley.net` certificate signed by the
@@ -102,6 +104,39 @@ oc get cm homelab-ca -n openshift-config
 
 A rebuild of sno1 needs none of this again; the client and the field outlive it.
 
+### Virtualization needs VT-x
+
+OpenShift Virtualization installs without it, but no VM starts: the node has
+no `/dev/kvm`. sno1 is itself a vSphere VM, so vSphere must expose hardware
+virtualization to it. Check:
+
+```bash
+oc debug node/sno1 -q -- chroot /host ls -l /dev/kvm
+```
+
+As of 2026-12-21 it was missing. The setting only changes while the VM is off,
+which takes the whole cluster down. Shut the node down:
+
+```bash
+oc debug node/sno1 -q -- chroot /host shutdown -h 1
+```
+
+Once vSphere shows it powered off, with the `GOVC_*` variables set and
+assuming the VM is named `sno1`:
+
+```bash
+govc vm.change -vm sno1 -nested-hv-enabled=true
+```
+
+```bash
+govc vm.power -on sno1
+```
+
+When rebuilding the VM, pass `--nested` to `scripts/create-vm.sh` instead.
+
+VMs here cannot live-migrate and stop whenever the node does. The six common
+boot images are imported to `lvms-vg1`, 30GiB each, thin-provisioned.
+
 ### What applying cert-manager does to the node
 
 - `proxy/cluster` gains the homelab CA as a trusted bundle. The Machine Config
@@ -150,6 +185,14 @@ oc get lvmcluster -n openshift-lvm-storage
 ```
 
 ```bash
+oc get hyperconverged,csv -n openshift-cnv
+```
+
+```bash
+oc get node sno1 -o jsonpath='{.status.allocatable.devices\.kubevirt\.io/kvm}'
+```
+
+```bash
 oc get clustersecretstore,clusterissuer
 ```
 
@@ -158,8 +201,9 @@ echo | openssl s_client -connect console-openshift-console.apps.sno1.lab.bewley.
 ```
 
 Expect every Application Synced and Healthy, one OperatorGroup per namespace,
-every CSV `Succeeded`, the LVMCluster `Ready`, both stores and the `homelab-ca`
-issuer `Ready`, and the router's issuer `Bewley Homelab CA`. Then:
+every CSV `Succeeded`, the LVMCluster `Ready`, a non-zero KVM device count,
+both stores and the `homelab-ca` issuer `Ready`, and the router's issuer
+`Bewley Homelab CA`. Then:
 
 ```bash
 oc get co

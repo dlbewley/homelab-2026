@@ -57,6 +57,13 @@ spec:
           - name: oauth
             namespace: openshift-config
             path: manifests/config/oauth/overlays/sno1
+          # Overlay drops the base's node pinning and live migration tuning.
+          # VM disks and boot images land on lvms-vg1, the only StorageClass.
+          # Deleting this element prunes the HyperConverged, which the
+          # operator blocks while any VM exists.
+          - name: virtualization
+            namespace: openshift-cnv
+            path: manifests/config/virtualization/overlays/sno1
   template:
     metadata:
       name: 'sno1-cfg-{{ .name }}'

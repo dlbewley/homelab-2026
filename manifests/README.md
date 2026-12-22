@@ -110,7 +110,7 @@ is versioned and reviewable here instead of hidden in an Application spec.
 | image-registry | — | ✅ | Config-only. Enables the internal registry, which bare-metal installs leave `Removed`, on a **ReadWriteMany** CephFS PVC so it can run 2 replicas. Client-side apply — the registry operator owns the whole spec — see [its README](config/image-registry/README.md) |
 | local-storage | ✅ | ✅ | Bounded to the 1TiB `sdb` on each store node |
 | odf | ✅ | ✅ | 3 × 1TiB OSDs, `flexibleScaling`; sets the cluster and virt default StorageClasses — see [its README](config/odf/README.md) |
-| virtualization | ✅ | ✅ | Workloads pinned to `node-role.kubernetes.io/virtualization` |
+| virtualization | ✅ | ✅ | Workloads pinned to `node-role.kubernetes.io/virtualization`, except on sno1, whose overlay drops the pinning and live migration settings |
 | external-secrets | ✅ | ✅ | `onepasswordSDK` provider against the `eso` vault. The service-account token secret is a deliberate manual step — see [its README](config/external-secrets/README.md) |
 | cert-manager | ✅ | ✅ | Private CA `homelab-ca`; wildcard cert on the router; trust-manager (**Technology Preview**) distributes the CA to `openshift-config` and the cluster trust bundle — see [its README](config/cert-manager/README.md) |
 | cloudnative-pg | ✅ | ✅ | Postgres operator, shared: AllNamespaces so it can manage a `Cluster` in each consumer's namespace. Keycloak today; RHOAI Models-as-a-Service and MLflow are planned consumers. Config is only the `cnpg-pull-secret` its own Deployment references — each `Cluster` belongs to its consumer — see [its README](config/cloudnative-pg/README.md) |
