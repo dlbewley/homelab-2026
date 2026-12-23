@@ -2,19 +2,28 @@
 # Red Hat OpenShift AI Self-Managed. The package is still called rhods-operator
 # (Red Hat OpenShift Data Science), as are its namespaces.
 #
-# Channel verified against the live hub catalog on 2026-10-10:
+# Channel verified against the live hub catalog on 2026-12-23:
 #   oc get packagemanifest rhods-operator -n openshift-marketplace -o json | jq -r \
-#     '.status.defaultChannel, (.status.channels[]|select(.name=="stable-3.5")|.currentCSV)'
+#     '.status.defaultChannel, (.status.channels[]|select(.name=="stable-3.6")|.currentCSV)'
 #   -> stable-3.x
-#   -> rhods-operator.3.5.1
+#   -> rhods-operator.3.6.0
 #
-# PINNED TO stable-3.5, WHICH IS NOT THE CATALOG DEFAULT. The default,
-# stable-3.x, resolves to the same 3.5.1 today and will move to 3.6 on its own
-# when that ships; `beta` is already at 3.6.0-ea.1. Each 3.x minor so far has
-# moved things in the DataScienceCluster (3.5 moved Models-as-a-Service from
-# kserve to aigateway), so crossing that line should be a reviewed change to
-# this file, not something a catalog refresh does overnight.
-# An eus-3.5 channel also exists for the extended-support stream.
+# PINNED TO stable-3.6, WHICH IS NOT THE CATALOG DEFAULT. The default,
+# stable-3.x, resolves to the same 3.6.0 today and will move to 3.7 on its own
+# when that ships. Each 3.x minor so far has moved things in the
+# DataScienceCluster (3.5 moved Models-as-a-Service from kserve to aigateway;
+# 3.6 added a v3 API and made it the stored version), so crossing that line
+# should be a reviewed change to this file, not something a catalog refresh
+# does overnight.
+#
+# THE PIN DID NOT HOLD FOR 3.6. While this file still said stable-3.5, the hub
+# went from 3.5.6 to 3.6.0 on 2026-12-19 (InstallPlan install-tvt7l, 02:31 UTC).
+# Nothing in git changed. ArgoCD rewrote the Subscription 80 seconds later,
+# which is what it would do to revert a channel edited by hand, but the cause
+# was not established. This file was moved to stable-3.6 afterwards to match
+# what is installed: 3.6.0 is not in stable-3.5, so a Subscription left there
+# has no upgrade path.
+# An eus-3.5 channel also exists; there is no eus-3.6 for the extended-support stream.
 #
 # verify-channels: pin
 # The line above tells scripts/verify-channels.sh that differing from the
@@ -37,7 +46,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "2"
 spec:
   name: rhods-operator
-  channel: stable-3.5
+  channel: stable-3.6
   source: redhat-operators
   sourceNamespace: openshift-marketplace
   installPlanApproval: Automatic

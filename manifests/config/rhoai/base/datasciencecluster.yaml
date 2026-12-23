@@ -2,16 +2,20 @@
 # Which parts of Red Hat OpenShift AI this cluster runs. Installing the operator
 # deploys nothing; this object does.
 #
-# EVERY COMPONENT IS LISTED, including the ones that are off. Several default to
-# Managed if omitted (kserve.nim is one), so leaving a component out is not the
-# same as turning it off. Listing them all also makes turning one on a one-line,
-# reviewable change.
+# THIS IS THE v3 API, which RHOAI 3.6 introduced and made the stored version.
+# v2 is still served, through a conversion webhook, and is marked deprecated.
+# What moved between the two is in ../README.md.
+#
+# EVERY COMPONENT IS LISTED, including the ones that are off. Some default to
+# Managed if omitted (kserve.nim is one), and most of the sub-components have
+# no default at all, so leaving one out is not the same as turning it off.
+# Listing them all also makes turning one on a one-line, reviewable change.
 #
 # The selection is the decision recorded in homelab-2026-o8y.1: the goal is
 # Models-as-a-Service on a cluster with NO GPU, so anything that exists to
 # train models or schedule accelerators is Removed. See ../README.md for the
 # reasoning per component.
-apiVersion: datasciencecluster.opendatahub.io/v2
+apiVersion: datasciencecluster.opendatahub.io/v3
 kind: DataScienceCluster
 metadata:
   name: default-dsc
@@ -21,11 +25,18 @@ spec:
   components:
     # ---- on ---------------------------------------------------------------
 
-    # The web UI, including the Models-as-a-Service admin pages.
+    # The web UI. In v3 the dashboard has no managementState of its own; its
+    # two parts are switched separately.
     dashboard:
-      managementState: Managed
+      # The dashboard itself, including the Models-as-a-Service admin pages.
+      standard:
+        managementState: Managed
+      # The MaaS Consumer Portal, a separate UI for people who only consume
+      # models. Not evaluated here.
+      maasPortal:
+        managementState: Removed
 
-    # Models-as-a-Service. In 3.5 it lives HERE, not under kserve.
+    # Models-as-a-Service.
     # It needs four things this object cannot provide, each its own component:
     #   the Gateway             manifests/config/maas-gateway
     #   Connectivity Link       manifests/olm|config/connectivity-link
@@ -38,14 +49,12 @@ spec:
       # Batch inference over locally served models. Nothing to batch here yet.
       batchGateway:
         managementState: Removed
+      # New in 3.6. Not evaluated here.
+      aiGrid:
+        managementState: Removed
 
     # Model serving. Not needed for MaaS to front external models, but it is the
     # only way to put a locally served model behind MaaS later.
-    #
-    # kserve.modelsAsService is DELIBERATELY ABSENT. It is the deprecated 3.4
-    # location for MaaS. The API defaults it to Removed, which is right; do not
-    # set it to Managed here, and note that the field cannot be changed back
-    # once it has been.
     kserve:
       managementState: Managed
       # NVIDIA NIM. Defaults to Managed; needs NVIDIA GPUs and an NGC key.
@@ -53,12 +62,16 @@ spec:
         managementState: Removed
       modelCache:
         managementState: Removed
-      wva:
+      # Model cache and GPU-to-GPU weight transfer. New in 3.6; needs GPUs.
+      modelExpress:
         managementState: Removed
 
     # Notebooks. Cheap, and somewhere to call the MaaS endpoint from.
     workbenches:
       managementState: Managed
+      # New in 3.6. Not evaluated here.
+      workbenchesV2:
+        managementState: Removed
 
     # OGX, the renamed Llama Stack. Backs the gen AI playground.
     # Red Hat's docs list GPU nodes among its prerequisites; whether it is
@@ -71,17 +84,22 @@ spec:
     mlflowoperator:
       managementState: Managed
 
-    # ---- off --------------------------------------------------------------
+    # What v2 called feastoperator. One operator serves both children, and it
+    # is deployed when either is Managed.
+    data:
+      # On for the dashboard's Data tab, which the dataRegistry feature flag
+      # alone does not show — see odhdashboardconfig.yaml.
+      dataRegistry:
+        managementState: Managed
+      # Feast feature stores. Not needed for the Data tab.
+      featureStore:
+        managementState: Removed
 
-    # Superseded by ogx.
-    llamastackoperator:
-      managementState: Removed
+    # ---- off --------------------------------------------------------------
 
     # Training and distributed compute: pointless without a GPU. `trainer`
     # additionally requires the JobSet operator, which is not installed.
     trainer:
-      managementState: Removed
-    trainingoperator:
       managementState: Removed
     ray:
       managementState: Removed
@@ -93,11 +111,13 @@ spec:
     # Not needed to reach working Models-as-a-Service.
     aipipelines:
       managementState: Removed
-    feastoperator:
-      managementState: Removed
-    modelregistry:
+    # What v2 called modelregistry: model registries and the model catalog.
+    aiHub:
       managementState: Removed
     trustyai:
       managementState: Removed
     mcplifecycleoperator:
+      managementState: Removed
+    # New in 3.6. Not evaluated here.
+    databaseservice:
       managementState: Removed
