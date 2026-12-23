@@ -1,14 +1,14 @@
 # rhoai
 
-Red Hat OpenShift AI Self-Managed 3.5: the platform settings and the list of
+Red Hat OpenShift AI Self-Managed 3.6: the platform settings and the list of
 components that run.
 
 | | |
 |---|---|
 | package | `rhods-operator` |
 | catalog | `redhat-operators` |
-| channel | `stable-3.5` — **pinned**, not the default `stable-3.x` |
-| CSV | `rhods-operator.3.5.1` |
+| channel | `stable-3.6` — **pinned**, not the default `stable-3.x` |
+| CSV | `rhods-operator.3.6.0` |
 | install mode | AllNamespaces → `spec: {}` |
 | namespace | `redhat-ods-operator` (operator), `redhat-ods-applications` (components) |
 
@@ -36,17 +36,21 @@ same as turning it off.
 
 | Component | State | Why |
 |---|---|---|
-| `dashboard` | Managed | The UI, including the MaaS admin pages |
-| `aigateway` + `modelsAsAService` | Managed | The goal. In 3.5 MaaS lives here, not under `kserve` |
+| `dashboard.standard` | Managed | The UI, including the MaaS admin pages |
+| `dashboard.maasPortal` | Removed | The MaaS Consumer Portal; not evaluated |
+| `aigateway` + `modelsAsAService` | Managed | The goal. Since 3.5 MaaS lives here, not under `kserve` |
 | `aigateway.batchGateway` | Removed | Batch inference over locally served models; nothing to batch yet |
+| `aigateway.aiGrid` | Removed | New in 3.6; not evaluated |
 | `kserve` | Managed | Not needed for MaaS to front external models, but the only way to put a locally served model behind it later |
-| `kserve.nim`, `.modelCache`, `.wva` | Removed | NIM needs NVIDIA GPUs and an NGC key |
+| `kserve.nim`, `.modelCache`, `.modelExpress` | Removed | NIM needs NVIDIA GPUs and an NGC key; ModelExpress is GPU-to-GPU weight transfer |
 | `workbenches` | Managed | Cheap; a notebook to call the MaaS endpoint from |
+| `workbenches.workbenchesV2` | Removed | New in 3.6; not evaluated |
 | `ogx` | Managed | The renamed Llama Stack; backs the gen AI playground. See the caveat below |
 | `mlflowoperator` | Managed | Operator only. The MLflow instance is `homelab-2026-o8y.10` |
-| `llamastackoperator` | Removed | Superseded by `ogx` |
-| `trainer`, `trainingoperator`, `ray`, `kueue`, `sparkoperator` | Removed | Training and distributed compute, pointless without a GPU. `trainer` also requires the JobSet operator |
-| `aipipelines`, `feastoperator`, `modelregistry`, `trustyai`, `mcplifecycleoperator` | Removed | Not needed to reach working MaaS |
+| `data.dataRegistry` | Managed | For the dashboard's Data tab. Deploys the operator that `data.featureStore` shares |
+| `data.featureStore` | Removed | Feast feature stores; not needed for the Data tab |
+| `trainer`, `ray`, `kueue`, `sparkoperator` | Removed | Training and distributed compute, pointless without a GPU. `trainer` also requires the JobSet operator |
+| `aipipelines`, `aiHub`, `trustyai`, `mcplifecycleoperator`, `databaseservice` | Removed | Not needed to reach working MaaS |
 
 Turning one on later is a one-line change. Check its prerequisites first:
 Red Hat's [install guide](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/installing_and_uninstalling_openshift_ai_self-managed/installing-and-deploying-openshift-ai_install)
@@ -58,9 +62,29 @@ requirements, and names CPU-only support only for IBM Power. The operator itself
 ran here without any of them. Whether an OGX server that only calls
 MaaS-served remote models is useful on this hub is **untested**.
 
-**`kserve.modelsAsService` is never set.** It is the deprecated 3.4 location for
-MaaS. The API defaults it to `Removed`. Setting it to `Managed` is a one-way
-door: the field cannot be changed back.
+### The v3 API
+
+The manifest uses `datasciencecluster.opendatahub.io/v3`, which 3.6 introduced
+and made the stored version. v2 is still served through a conversion webhook
+and is marked deprecated. What moved, read from the hub's CRD on 2026-12-23:
+
+| v2 | v3 |
+|---|---|
+| `dashboard.managementState` | `dashboard.standard.managementState` |
+| `dashboard.maasConsumerPortal` | `dashboard.maasPortal` |
+| `feastoperator.managementState` | `data.featureStore.managementState` |
+| `feastoperator.dataRegistry` | `data.dataRegistry` |
+| `modelregistry` (`registriesNamespace`) | `aiHub` (`instancesNamespace`) |
+| `llamastackoperator`, `trainingoperator` | gone |
+| `kserve.modelsAsService`, the deprecated 3.4 home of MaaS | gone |
+
+`dashboard` and `data` have no `managementState` of their own in v3; only
+their children do. Most sub-components have no default, and the operator
+treats an unset one as Removed.
+
+The dashboard still reads the DataScienceCluster through the v2 API, so
+conditions it depends on keep their v2 names: `FeastOperatorReady` is what v3
+reports as `DataReady`.
 
 ## Models-as-a-Service needs four other components
 
@@ -104,6 +128,30 @@ They live in `OdhDashboardConfig` (`odh-dashboard-config` in
 | `genAiStudio` | Gen AI studio and playground; needs `ogx` Managed |
 | `externalModels` | The external models page (Technology Preview) |
 | `observabilityDashboard` | Observe & monitor → Dashboard, including the MaaS Usage tab (Technology Preview) |
+| `skillRegistry` | AI hub → Skills, the MLflow Skill Registry. Needs the MLflow component |
+| `dataRegistry` | The Data tab. Needs the Data Registry component as well — see below |
+| `dataConnectHub` | AI hub → Connections |
+| `genAiMcpRegistryServers` | MCP Registry servers in the Gen AI studio playground; needs `genAiStudio` |
+| `genAiAgentDeployment` | Agent deployment in Gen AI studio; needs `genAiStudio` |
+| `agentConfigManagement` | Agent configuration management in Gen AI studio; needs `genAiStudio` |
+
+The last six arrived with RHOAI 3.6 and are absent from the 3.5 CRD.
+Server-side apply rejects a field the CRD does not declare, so the manifest
+does not apply to a 3.5 cluster. What each needs was read from the dashboard
+source (`red-hat-data-services/odh-dashboard`, branch `rhoai-3.6`), not from
+Red Hat's guide.
+
+**Two of them need more than the flag** (hub state on 2026-12-23):
+
+- `skillRegistry` — `mlflowoperator` is Managed, which satisfies the dashboard,
+  but there is no `MLflow` instance for the page to read. That is
+  `homelab-2026-o8y.10`.
+- `dataRegistry` — the dashboard also wants the Data Registry component
+  Managed and the DataScienceCluster condition `FeastOperatorReady=True`.
+  `data.dataRegistry` is set to Managed for that reason. The operator's source
+  says one Managed child is enough to deploy the shared operator and report
+  ready; that, and whether Data Registry needs anything else to be useful, had
+  not been seen working on the hub when this was written.
 
 The operator creates that object when it deploys the dashboard. The manifest
 here is partial: server-side apply merges these flags in and leaves the rest
@@ -124,7 +172,8 @@ Do **not** set `maasAuthPolicies`. Red Hat's guide still lists it; the CRD marks
 it deprecated and its validation rejects setting it on a new install.
 
 The CRD has other flags that may matter for agent work later — `toolCalling`,
-`genAiTracing`, `aiAssetCustomEndpoints` — none of which are set.
+`genAiTracing`, `aiAssetCustomEndpoints`, `mcpRegistry`, `mcpCatalog`,
+`agentOps` — none of which are set.
 
 ## Token usage per user
 
@@ -272,7 +321,7 @@ oc get datasciencecluster default-dsc -o json | jq -r '.status.conditions[] | "\
 ```
 
 Expect `Ready=True`, with every Managed component Ready and every Removed one
-reporting `Removed`. `ModelsAsAServiceReady` is the one that depends on the four
+reporting `Removed`. As of 2026-12-23 it is not: see `homelab-2026-o8y.18`. `ModelsAsAServiceReady` is the one that depends on the four
 components above.
 
 ```bash
@@ -293,8 +342,11 @@ may not notice it; see
 
 ## Upgrading
 
-The Subscription is pinned to `stable-3.5`, so 3.6 arrives only when someone
-changes it. Before doing so:
+The Subscription is pinned to `stable-3.6`, so 3.7 should arrive only when
+someone changes it. That did not hold for 3.6: the hub moved from 3.5.6 to
+3.6.0 on 2026-12-19 while the Subscription in git still said `stable-3.5`; the
+Subscription manifest has what is known. Much of this README was written
+against 3.5 and has not been re-verified on 3.6. Before the next one:
 
 - Every 3.x minor so far has moved things in this object. 3.5 moved MaaS from
   `kserve` to `aigateway`.

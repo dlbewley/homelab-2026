@@ -1,7 +1,8 @@
 ---
-# Switches on the dashboard pages for Models-as-a-Service. Enabling MaaS in the
-# DataScienceCluster makes it work; these make it visible.
+# Dashboard feature flags. Enabling a component in the DataScienceCluster makes
+# it work; these make it visible. All default to off.
 #
+# Models-as-a-Service:
 #   modelAsService   the Models-as-a-Service pages
 #   genAiStudio      Gen AI studio and its playground; needs the ogx component
 #   externalModels   the external models page (Technology Preview)
@@ -9,6 +10,20 @@
 #                    Observe & monitor > Dashboard, whose Usage tab is the
 #                    Models-as-a-Service token report (Technology Preview).
 #                    Empty unless the metrics stack is on — see the README.
+#
+# Added with RHOAI 3.6. None of these exist in the 3.5 CRD, and server-side
+# apply rejects a field the CRD does not declare, so this manifest no longer
+# applies to a 3.5 cluster.
+#   skillRegistry    AI hub > Skills (the MLflow Skill Registry). Needs the
+#                    MLflow component, and an MLflow instance to have anything
+#                    to list (homelab-2026-o8y.10).
+#   dataRegistry     the Data tab. Also needs data.dataRegistry Managed in the
+#                    DataScienceCluster, which it is — see the README.
+#   dataConnectHub   AI hub > Connections. Needs nothing else.
+#   genAiMcpRegistryServers, genAiAgentDeployment, agentConfigManagement
+#                    MCP Registry servers in the playground, agent deployment,
+#                    and agent configuration management. All three are parts of
+#                    Gen AI studio and need only genAiStudio.
 #
 # THE OPERATOR CREATES THIS OBJECT, with its own defaults, when it deploys the
 # dashboard. This manifest is partial: server-side apply merges these flags
@@ -40,3 +55,9 @@ spec:
     genAiStudio: true
     externalModels: true
     observabilityDashboard: true
+    skillRegistry: true
+    dataRegistry: true
+    dataConnectHub: true
+    genAiMcpRegistryServers: true
+    genAiAgentDeployment: true
+    agentConfigManagement: true
