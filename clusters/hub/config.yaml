@@ -102,6 +102,13 @@ spec:
           - name: image-registry
             namespace: openshift-image-registry
             path: manifests/config/image-registry/overlays/hub
+          # Platform Prometheus and Alertmanager on Ceph RBD PVCs instead of
+          # emptyDir on the node root disk, which the TSDB kept filling.
+          # Owns the whole cluster-monitoring-config string: see the README
+          # before editing it.
+          - name: cluster-monitoring
+            namespace: openshift-monitoring
+            path: manifests/config/cluster-monitoring/overlays/hub
           - name: ovn-recon
             namespace: ovn-recon
             path: manifests/config/ovn-recon/overlays/hub

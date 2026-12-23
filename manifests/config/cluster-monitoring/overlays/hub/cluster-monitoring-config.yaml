@@ -1,0 +1,77 @@
+---
+# Platform monitoring configuration for the hub.
+#
+# THE WHOLE config.yaml STRING IS OWNED BY GIT. Server-side apply merges fields,
+# not the inside of a string, so whatever is not written here is removed on
+# sync. Before changing it, check who else writes the ConfigMap (README, "Other
+# writers") and keep their keys.
+#
+# KEEP THE FORMATTING: keys sorted, list items not indented under their key.
+# That is the form Go's sigs.k8s.io/yaml produces, and the other writers
+# (HyperShift, ACM's endpoint-monitoring-operator) unmarshal and re-marshal this
+# string. Byte-identical output from them means no rewrite and no OutOfSync
+# loop with selfHeal.
+#
+# ALERT FORWARDING TO ACM: tlsConfig deliberately names NO ca. The route's
+# certificate is signed by the lab CA, and Prometheus already trusts that
+# through the cluster trust bundle CMO mounts at /etc/pki/ca-trust/extracted/pem
+# (proxy/cluster spec.trustedCA, see manifests/config/cert-manager). Naming a ca
+# REPLACES that trust: the pre-5.0 block named the service CA and every send
+# failed with "x509: certificate signed by unknown authority".
+# The bearer token comes from externalsecret-alertmanager-accessor.yaml.
+#
+# Prune=false,Delete=false: deleting this ConfigMap would not just drop the
+# PVCs' settings, it would also turn off user workload monitoring.
+#
+# Wave 5, after the ExternalSecret (3): the Secret named under bearerToken must
+# exist before CMO puts it in the Prometheus spec.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-monitoring-config
+  namespace: openshift-monitoring
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "5"
+data:
+  config.yaml: |
+    alertmanagerMain:
+      volumeClaimTemplate:
+        spec:
+          resources:
+            requests:
+              storage: 2Gi
+          storageClassName: ocs-storagecluster-ceph-rbd
+    enableUserWorkload: true
+    nodeExporter:
+      collectors:
+        buddyinfo: {}
+        cpufreq: {}
+        ksmd: {}
+        mountstats: {}
+        netclass: {}
+        netdev: {}
+        processes: {}
+        systemd: {}
+        tcpstat: {}
+    prometheusK8s:
+      additionalAlertmanagerConfigs:
+      - apiVersion: v2
+        bearerToken:
+          key: token
+          name: acm-alertmanager-accessor
+        scheme: https
+        staticConfigs:
+        - alertmanager-open-cluster-management-observability.apps.hub.lab.bewley.net
+        tlsConfig:
+          insecureSkipVerify: false
+      externalLabels:
+        managed_cluster: c2f50438-5353-45d6-9023-a231d352d015
+      retention: 7d
+      retentionSize: 50GB
+      volumeClaimTemplate:
+        spec:
+          resources:
+            requests:
+              storage: 60Gi
+          storageClassName: ocs-storagecluster-ceph-rbd

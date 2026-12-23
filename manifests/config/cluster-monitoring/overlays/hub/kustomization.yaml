@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  # Copies ACM's Alertmanager accessor token into openshift-monitoring, so the
+  # forwarding block in the ConfigMap has a Secret that follows MCO's rotation.
+  - rbac.yaml
+  - secretstore.yaml
+  - externalsecret-alertmanager-accessor.yaml
+  # Platform Prometheus and Alertmanager on Ceph RBD PVCs, size-capped TSDB,
+  # the ACM label, and alert forwarding to the ACM Alertmanager. Read the README
+  # first.
+  - cluster-monitoring-config.yaml
