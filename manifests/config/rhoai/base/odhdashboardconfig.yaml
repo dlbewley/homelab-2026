@@ -17,8 +17,9 @@
 #   skillRegistry    AI hub > Skills (the MLflow Skill Registry). Needs the
 #                    MLflow component, and an MLflow instance to have anything
 #                    to list (homelab-2026-o8y.10).
-#   dataRegistry     the Data tab. Also needs data.dataRegistry Managed in the
-#                    DataScienceCluster, which it is — see the README.
+#   dataRegistry     the Data tab. Shows nothing: it also needs
+#                    data.dataRegistry Managed in the DataScienceCluster, which
+#                    is Removed — see the README.
 #   dataConnectHub   AI hub > Connections. Needs nothing else.
 #   genAiMcpRegistryServers, genAiAgentDeployment, agentConfigManagement
 #                    MCP Registry servers in the playground, agent deployment,

@@ -47,9 +47,9 @@ same as turning it off.
 | `workbenches.workbenchesV2` | Removed | New in 3.6; not evaluated |
 | `ogx` | Managed | The renamed Llama Stack; backs the gen AI playground. See the caveat below |
 | `mlflowoperator` | Managed | Operator only. The MLflow instance is `homelab-2026-o8y.10` |
-| `data.dataRegistry` | Managed | For the dashboard's Data tab. Deploys the operator that `data.featureStore` shares |
-| `data.featureStore` | Removed | Feast feature stores; not needed for the Data tab |
 | `trainer`, `ray`, `kueue`, `sparkoperator` | Removed | Training and distributed compute, pointless without a GPU. `trainer` also requires the JobSet operator |
+| `data.dataRegistry` | Removed | Wanted for the dashboard's Data tab, but its operator does not stay up on the hub — see the feature flags section |
+| `data.featureStore` | Removed | Feast feature stores. Shares that operator |
 | `aipipelines`, `aiHub`, `trustyai`, `mcplifecycleoperator`, `databaseservice` | Removed | Not needed to reach working MaaS |
 
 Turning one on later is a one-line change. Check its prerequisites first:
@@ -148,10 +148,13 @@ Red Hat's guide.
   `homelab-2026-o8y.10`.
 - `dataRegistry` — the dashboard also wants the Data Registry component
   Managed and the DataScienceCluster condition `FeastOperatorReady=True`.
-  `data.dataRegistry` is set to Managed for that reason. The operator's source
-  says one Managed child is enough to deploy the shared operator and report
-  ready; that, and whether Data Registry needs anything else to be useful, had
-  not been seen working on the hub when this was written.
+  `data.dataRegistry` is Removed, so the flag shows nothing. It was set to
+  Managed on 2026-12-23 and taken out the same day. Setting it deployed
+  `data-registry-ui`, which ran, and `opendatahub-feast-operator`, which was
+  OOM-killed 7 times in 23 minutes at its shipped 512Mi limit, so `DataReady`
+  never became True. That looks like what `maas-controller` does on this hub
+  (below), but what the operator needs was not measured. Turning it back on
+  means either a memory override like that one or a release that fixes it.
 
 The operator creates that object when it deploys the dashboard. The manifest
 here is partial: server-side apply merges these flags in and leaves the rest
