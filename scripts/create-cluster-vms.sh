@@ -8,8 +8,8 @@
 #   role    prefix     qty  cpu  mem    nics  extra
 #   ----    ------     ---  ---  ----   ----  -----------------------------------
 #   ctrl    bm-ctrl     3   12   32 GB   1    control plane
-#   cnv     bm-cnv      4   16   48 GB   4    nested virt (VT-x) + vPMC + hot-add
-#   store   bm-store    3   16   34 GB   2    + 1 TB data disk on a unique EVO SSD
+#   cnv     bm-cnv      4   12   48 GB   4    nested virt (VT-x) + vPMC + hot-add
+#   store   bm-store    3   14   34 GB   2    + 1 TB data disk on a unique EVO SSD
 #
 # Common to all: 150 GB root disk on a shared datastore, RHEL9 guest, HW version 19.
 #
@@ -41,6 +41,14 @@ FOLDER="${FOLDER:-/Garden/vm}"         # inventory folder (must already exist)
 CTRL_COUNT=3
 CNV_COUNT=4
 STORE_COUNT=3
+
+# vCPUs per role. The ESXi host has two 14-core sockets, so keep every VM at 14
+# or fewer: a wider VM is split across sockets. hub ran cnv and store at 16
+# until 2026-12-22. Do not set store below 14: at 12, the ODF and DaemonSet CPU
+# requests on a store node no longer fit.
+CTRL_CPU=12
+CNV_CPU=12
+STORE_CPU=14
 
 # Name prefixes per role -> bm-ctrl-1, bm-cnv-1, bm-store-1, ...
 CTRL_PREFIX="bm-ctrl"
@@ -86,7 +94,7 @@ if want ctrl; then
     build_net_args "$CTRL_NICS"
     echo "== ${CTRL_PREFIX}-${i} (control plane) =="
     "$CREATE" --name "${CTRL_PREFIX}-${i}" \
-      --cpu 12 --memory 32768 \
+      --cpu "$CTRL_CPU" --memory 32768 \
       "${NET_ARGS[@]}" \
       --no-secondary \
       --primary-ds "$PRIMARY_DS" --primary-size "$ROOT_SIZE" \
@@ -101,7 +109,7 @@ if want cnv; then
     build_net_args "$CNV_NICS"
     echo "== ${CNV_PREFIX}-${i} (nested virt) =="
     "$CREATE" --name "${CNV_PREFIX}-${i}" \
-      --cpu 16 --memory 49152 \
+      --cpu "$CNV_CPU" --memory 49152 \
       --nested --vpmc --cpu-hot-add \
       "${NET_ARGS[@]}" \
       --no-secondary \
@@ -122,7 +130,7 @@ if want store; then
     build_net_args "$STORE_NICS"
     echo "== ${STORE_PREFIX}-${i} (store, data disk on $ds) =="
     "$CREATE" --name "${STORE_PREFIX}-${i}" \
-      --cpu 16 --memory 34816 \
+      --cpu "$STORE_CPU" --memory 34816 \
       "${NET_ARGS[@]}" \
       --primary-ds "$PRIMARY_DS" --primary-size "$ROOT_SIZE" \
       --secondary-ds "$ds" --secondary-size "$STORE_DATA_SIZE" \
