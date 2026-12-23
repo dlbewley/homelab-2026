@@ -84,17 +84,6 @@ spec:
     mlflowoperator:
       managementState: Managed
 
-    # What v2 called feastoperator. One operator serves both children, and it
-    # is deployed when either is Managed.
-    data:
-      # On for the dashboard's Data tab, which the dataRegistry feature flag
-      # alone does not show — see odhdashboardconfig.yaml.
-      dataRegistry:
-        managementState: Managed
-      # Feast feature stores. Not needed for the Data tab.
-      featureStore:
-        managementState: Removed
-
     # ---- off --------------------------------------------------------------
 
     # Training and distributed compute: pointless without a GPU. `trainer`
@@ -107,6 +96,19 @@ spec:
       managementState: Removed
     sparkoperator:
       managementState: Removed
+
+    # What v2 called feastoperator. One operator serves both children, and it
+    # is deployed when either is Managed.
+    data:
+      # The dashboard's Data tab needs this Managed as well as the dataRegistry
+      # feature flag. It was Managed briefly on 2026-12-23 and taken out again:
+      # the shared operator is OOM-killed on the hub at the 512Mi it ships
+      # with. See ../README.md.
+      dataRegistry:
+        managementState: Removed
+      # Feast feature stores.
+      featureStore:
+        managementState: Removed
 
     # Not needed to reach working Models-as-a-Service.
     aipipelines:
