@@ -25,8 +25,8 @@
 #   ./create-vm.sh --name router-1 --network Trunk --network Management
 #
 #   # A CNV / nested-virt node (like hub-4k77l-cnv-*): expose VT-x to the guest,
-#   # 16 vCPU / 48 GB, two NICs, single OS disk, HW v19:
-#   ./create-vm.sh --name cnv-1 --cpu 16 --memory 49152 \
+#   # 12 vCPU / 48 GB, two NICs, single OS disk, HW v19:
+#   ./create-vm.sh --name cnv-1 --cpu 12 --memory 49152 \
 #       --nested --vpmc --cpu-hot-add --hw-version 19 \
 #       --network lab-192-168-4-0-b24 --network Trunk \
 #       --primary-ds VMData --no-secondary

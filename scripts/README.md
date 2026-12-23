@@ -50,12 +50,12 @@ other VM types reuse it.
 
 ```bash
 # store node: OS on shared VMData, 1 TB OSD disk on the EVO-1 SSD
-./create-vm.sh --name bm-store-1 --primary-ds VMData --secondary-ds EVO-1
+./create-vm.sh --name bm-store-1 --cpu 14 --primary-ds VMData --secondary-ds EVO-1
 ```
 
 ```bash
-# nested-virt (CNV) node: expose VT-x to the guest, 16c/48G, two NICs, HW v19
-./create-vm.sh --name bm-cnv-1 --cpu 16 --memory 49152 \
+# nested-virt (CNV) node: expose VT-x to the guest, 12c/48G, two NICs, HW v19
+./create-vm.sh --name bm-cnv-1 --cpu 12 --memory 49152 \
     --nested --vpmc --cpu-hot-add --hw-version 19 \
     --network lab-192-168-4-0-b24 --network Trunk --no-secondary
 ```
@@ -81,8 +81,12 @@ the top of the file.
 | Role | Prefix | Qty | CPU | RAM | NICs | Extra |
 |------|--------|-----|-----|-----|------|-------|
 | control plane | `bm-ctrl` | 3 | 12 | 32 GB | 1 | — |
-| CNV | `bm-cnv` | 4 | 16 | 48 GB | 4 | nested virt + vPMC + CPU hot-add |
-| store | `bm-store` | 3 | 16 | 34 GB | 2 | 1 TB data disk on a unique EVO SSD |
+| CNV | `bm-cnv` | 4 | 12 | 48 GB | 4 | nested virt + vPMC + CPU hot-add |
+| store | `bm-store` | 3 | 14 | 34 GB | 2 | 1 TB data disk on a unique EVO SSD |
+
+Keep every VM at 14 vCPUs or fewer: the ESXi host has two 14-core sockets, and a
+wider VM is split across them. The counts are `CTRL_CPU` / `CNV_CPU` /
+`STORE_CPU` in the `CONFIG` block.
 
 Common to all: 150 GB root disk on the shared datastore, RHEL9 guest, HW version
 19, created powered-off.
