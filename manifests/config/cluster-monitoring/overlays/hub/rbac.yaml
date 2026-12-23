@@ -1,0 +1,49 @@
+---
+# Identity External Secrets assumes to copy ACM's Alertmanager accessor token
+# into openshift-monitoring. Same shape as the obc-credentials store in
+# manifests/config/rhacm-observability: a ServiceAccount where the store is, and
+# a Role limited by resourceNames to the one Secret where it is read from.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: acm-alertmanager-accessor-reader
+  namespace: openshift-monitoring
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: acm-alertmanager-accessor-reader
+  namespace: open-cluster-management-observability
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+rules:
+  # Exactly one Secret, get only. MultiClusterObservability owns it (manager
+  # mco-operator) and rotates the token; the ExternalSecret follows.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["observability-alertmanager-accessor"]
+    verbs: ["get"]
+  # ESO validates a kubernetes-provider store by asking what it is allowed to
+  # do. Without this the SecretStore never reaches Ready and the failure message
+  # does not mention RBAC.
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["selfsubjectrulesreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: acm-alertmanager-accessor-reader
+  namespace: open-cluster-management-observability
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: acm-alertmanager-accessor-reader
+subjects:
+  - kind: ServiceAccount
+    name: acm-alertmanager-accessor-reader
+    namespace: openshift-monitoring
