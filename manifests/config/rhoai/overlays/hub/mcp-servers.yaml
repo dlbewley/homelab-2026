@@ -1,0 +1,49 @@
+---
+# The MCP servers the dashboard offers in Gen AI studio: the MCP servers tab
+# under AI asset endpoints, and the MCP panel in the playground.
+#
+# The dashboard does NOT discover MCP servers. It reads this one ConfigMap, by
+# this exact name, from its own namespace. An MCPServerRegistration with
+# Connectivity Link's MCP gateway (which is how OVN Recon registers itself)
+# shows up nowhere in the dashboard without an entry here.
+#
+# One key per server. The key is the name shown; the value is JSON:
+#   url          full address, path included
+#   transport    "streamable-http" (the default) or "sse"
+#   description  optional
+#   logo         optional, a URL
+# Read from the dashboard source (red-hat-data-services/odh-dashboard, branch
+# rhoai-3.6, packages/gen-ai/bff), not from Red Hat's guide.
+#
+# In the overlay because the address is the hub's.
+#
+# THE ENTRY IS THE GATEWAY, NOT OVN RECON. It points at ../../../mcp-gateway,
+# which aggregates every server registered with it, so a second registered
+# server appears under this same entry, told apart by tool prefix (ovnrecon_
+# for OVN Recon). Rename the key if that happens.
+#
+# The public address rather than the gateway's Service: the `mcp` listener
+# matches on the hostname mcp.apps.hub.lab.bewley.net, so a request to the
+# Service's cluster-internal name matches no listener.
+#
+# NOT YET TESTED: the dashboard's gen-ai backend and the OGX server both call
+# this address from inside the cluster, over the router's certificate, which
+# homelab-ca issued. If either does not trust that CA, the server is listed
+# and reported unreachable.
+#
+# No token is needed: the gateway has no AuthPolicy (homelab-2026-p7k). When it
+# gets one, the playground asks each user for a token per server.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gen-ai-aa-mcp-servers
+  namespace: redhat-ods-applications
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+data:
+  OVN-Recon: |
+    {
+      "url": "https://mcp.apps.hub.lab.bewley.net/mcp",
+      "transport": "streamable-http",
+      "description": "Read-only OVN-Kubernetes topology tools from OVN Recon, through the hub's MCP gateway."
+    }

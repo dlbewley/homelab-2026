@@ -6,6 +6,8 @@ resources:
   # Sizing for an operator-owned controller. Depends on the size of the
   # cluster, so it is set here rather than in base.
   - maas-controller-memory.yaml
+  # The MCP servers listed in Gen AI studio. Names the hub's MCP gateway.
+  - mcp-servers.yaml
 
 patches:
   # Turns on RHOAI's metrics stack. In the overlay because it names a volume

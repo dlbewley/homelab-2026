@@ -27,6 +27,7 @@ Tracked as the epic `homelab-2026-o8y`.
 | `MaasTenantConfig/default-tenant` | `base/maas-telemetry.yaml` | Usage metrics labelled per user. Created by the controller; patched here |
 | DSCI `monitoring.metrics` | `overlays/hub/dsci-metrics-storage.yaml` | Storage for RHOAI's metrics stack, which is what turns it on |
 | `Deployment/maas-controller` | `overlays/hub/maas-controller-memory.yaml` | Memory limit only. The shipped one is too small for the hub |
+| `ConfigMap/gen-ai-aa-mcp-servers` | `overlays/hub/mcp-servers.yaml` | The MCP servers Gen AI studio lists. Points at the hub's MCP gateway |
 
 ## Components
 
@@ -177,6 +178,27 @@ it deprecated and its validation rejects setting it on a new install.
 The CRD has other flags that may matter for agent work later — `toolCalling`,
 `genAiTracing`, `aiAssetCustomEndpoints`, `mcpRegistry`, `mcpCatalog`,
 `agentOps` — none of which are set.
+
+## MCP servers in the dashboard
+
+The dashboard does not discover MCP servers. Registering one with the
+[MCP gateway](../mcp-gateway), as OVN Recon does, puts it nowhere in the UI.
+Each place a server can appear has its own source (dashboard source, branch
+`rhoai-3.6`):
+
+| Where | Fed by | On the hub |
+|---|---|---|
+| Gen AI studio → AI asset endpoints → MCP servers, and the playground's MCP panel | ConfigMap `gen-ai-aa-mcp-servers` in `redhat-ods-applications` | `overlays/hub/mcp-servers.yaml`, one entry: the gateway |
+| The "Registered" group in that panel (`genAiMcpRegistryServers`) | The MLflow MCP registry | Empty until there is an MLflow instance (`homelab-2026-o8y.10`) |
+| The MCP catalog (`mcpCatalog`) | Model registry catalog sources | Flag off, and `aiHub` is Removed |
+| Agent cards (`agentOps`) | `MCPServerRegistration` objects in the agent's namespace, as a label only | Flag off; no agents |
+
+The ConfigMap entry is the gateway's public address, so it carries the tools of
+every server registered there; OVN Recon's are prefixed `ovnrecon_`.
+
+**Not yet tested on the hub:** whether the dashboard's gen-ai backend and the
+OGX server trust homelab-ca when they call that address. If not, the server is
+listed and reported unreachable.
 
 ## Token usage per user
 
