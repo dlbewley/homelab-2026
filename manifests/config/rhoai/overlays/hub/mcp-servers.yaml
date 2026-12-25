@@ -26,10 +26,14 @@
 # matches on the hostname mcp.apps.hub.lab.bewley.net, so a request to the
 # Service's cluster-internal name matches no listener.
 #
-# NOT YET TESTED: the dashboard's gen-ai backend and the OGX server both call
-# this address from inside the cluster, over the router's certificate, which
-# homelab-ca issued. If either does not trust that CA, the server is listed
-# and reported unreachable.
+# TRUST. The dashboard's gen-ai backend (gen-ai-ui) and each project's
+# playground server (lsd-genai-playground) both call this address from inside
+# the cluster, over the router's certificate, which homelab-ca issued. Both
+# verify it (checked on hub 2026-12-24: an MCP initialize from each pod
+# returned 200). gen-ai-ui gets the CA from odh-trusted-ca-bundle, not from
+# the pod's system trust store. A caller that did not trust it would list the
+# server and report it unreachable. A tool call from a model in the playground
+# has not been tried.
 #
 # No token is needed: the gateway has no AuthPolicy (homelab-2026-p7k). When it
 # gets one, the playground asks each user for a token per server.
