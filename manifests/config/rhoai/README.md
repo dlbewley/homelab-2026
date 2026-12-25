@@ -196,9 +196,25 @@ Each place a server can appear has its own source (dashboard source, branch
 The ConfigMap entry is the gateway's public address, so it carries the tools of
 every server registered there; OVN Recon's are prefixed `ovnrecon_`.
 
-**Not yet tested on the hub:** whether the dashboard's gen-ai backend and the
-OGX server trust homelab-ca when they call that address. If not, the server is
-listed and reported unreachable.
+**Both callers trust the address** (checked on the hub 2026-12-24). The
+dashboard's gen-ai backend (`gen-ai-ui`) and each project's playground server
+(`lsd-genai-playground`) call it from inside the cluster, over the router's
+certificate, which homelab-ca issued. An MCP `initialize` from either pod
+returned 200 with the certificate verified. `gen-ai-ui` gets the CA from
+`odh-trusted-ca-bundle`, which it is started with (`--bundle-paths`); the
+pod's system trust store alone rejects the certificate, so a plain `curl`
+from that pod fails and proves nothing. To repeat the check:
+
+```bash
+oc exec -n redhat-ods-applications deploy/gen-ai-ui -- curl -s -o /dev/null -w '%{http_code}\n' \
+  --cacert /etc/pki/tls/certs/odh-trusted-ca-bundle.crt -X POST \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"0"}}}' \
+  https://mcp.apps.hub.lab.bewley.net/mcp
+```
+
+The server is listed in the dashboard. A tool call from a model in the
+playground has **not** been tried.
 
 ## Token usage per user
 
